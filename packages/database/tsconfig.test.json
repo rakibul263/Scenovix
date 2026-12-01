@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "types": ["node"],
+    "paths": {
+      "@electric-sql/pglite/contrib/btree_gist": [
+        "./node_modules/@electric-sql/pglite/dist/contrib/btree_gist.d.cts"
+      ]
+    },
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

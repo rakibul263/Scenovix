@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "strictPropertyInitialization": false,
+    "outDir": "./dist",
+    "baseUrl": "./",
+    "paths": {
+      "@scenovix/database/testing": ["../../packages/database/src/testing.ts"],
+      "@electric-sql/pglite/contrib/btree_gist": [
+        "../../packages/database/node_modules/@electric-sql/pglite/dist/contrib/btree_gist.d.cts"
+      ]
+    },
+    "incremental": true
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "jest.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

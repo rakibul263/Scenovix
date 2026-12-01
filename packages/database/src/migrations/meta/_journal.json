@@ -1,0 +1,97 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795959646179,
+      "tag": "0000_initial_scenovix_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795959655904,
+      "tag": "0001_showtime_overlap_exclusion",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795961694808,
+      "tag": "0002_phase3_auth_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795972602198,
+      "tag": "0003_phase4_super_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795976296055,
+      "tag": "0004_phase5_cinema_layouts",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795979215601,
+      "tag": "0005_phase6_movies_showtimes",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795979216464,
+      "tag": "0006_phase6_showtime_overlap_exclusion",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796034765031,
+      "tag": "0007_phase7_inventory_holds",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796120562810,
+      "tag": "0008_phase10_booking_payment",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796123707757,
+      "tag": "0009_phase11_pos_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796129190651,
+      "tag": "0010_phase12_digital_tickets",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796133352595,
+      "tag": "0011_phase13_realtime_outbox_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796138021726,
+      "tag": "0012_phase14_analytics_indexes",
+      "breakpoints": true
+    }
+  ]
+}
