@@ -8,6 +8,7 @@ import {
   eq,
   isNull,
   layoutElements,
+  movieMedia,
   movies,
   screenLayoutVersions,
   screens,
@@ -231,6 +232,7 @@ export class SeatAvailabilityService {
       refreshedShowtimeRow,
       branchSettingRows,
       platformRuleRows,
+      movieMediaRows,
     ] = await Promise.all([
       db
         .execute<{ db_now: string | Date }>(sql`SELECT NOW() AS db_now`)
@@ -281,7 +283,21 @@ export class SeatAvailabilityService {
         .from(systemSettings)
         .where(eq(systemSettings.key, 'platform.rules'))
         .limit(1),
+      db
+        .select({
+          mediaType: movieMedia.mediaType,
+          url: movieMedia.url,
+          isPrimary: movieMedia.isPrimary,
+        })
+        .from(movieMedia)
+        .where(eq(movieMedia.movieId, showtime.movieId)),
     ]);
+
+    const bannerMedia =
+      movieMediaRows.find((m) => m.mediaType === 'BANNER' || m.mediaType === 'BACKDROP') ??
+      movieMediaRows.find((m) => m.mediaType === 'POSTER') ??
+      null;
+    const posterMedia = movieMediaRows.find((m) => m.mediaType === 'POSTER') ?? null;
 
     const dbNow = timeRow[0]?.db_now ? new Date(timeRow[0].db_now) : new Date();
     if (!opts.allowNonPublicShowtime) {
@@ -420,6 +436,8 @@ export class SeatAvailabilityService {
         movieId: showtime.movieId,
         movieTitle: showtimeJoin.movieTitle,
         movieSlug: showtimeJoin.movieSlug,
+        moviePosterUrl: posterMedia?.url ?? null,
+        movieBannerUrl: bannerMedia?.url ?? null,
         durationMinutes: showtimeJoin.durationMinutes,
         branchId: showtime.branchId,
         branchName: showtimeJoin.branchName,

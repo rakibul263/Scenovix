@@ -639,6 +639,25 @@ export function PosSeatMapSale({ initialShowtimeId }: { initialShowtimeId?: stri
             </div>
           </div>
 
+          {show3DPreview && adapted && seatMapQuery.data && (
+            <SeatViewingPerspective
+              seat={inspectedSeatGeometry}
+              screen={adapted.screenGeometry}
+              sections={seatMapQuery.data.sections}
+              selectedSeatIds={selectedSet}
+              movieTitle={seatMapQuery.data.showtime.movieTitle}
+              movieBannerUrl={
+                seatMapQuery.data.showtime.movieBannerUrl ??
+                seatMapQuery.data.showtime.moviePosterUrl
+              }
+              onSelectSeatFrom3D={(seatId) => {
+                setInspectedSeatId(seatId);
+                handleToggleSeat(seatId);
+              }}
+              stageHeightClass="h-64 sm:h-80"
+            />
+          )}
+
           {seatMapQuery.isLoading ? (
             <div className="flex h-80 items-center justify-center text-sm text-zinc-400">
               Loading live branch seat map...
@@ -656,16 +675,6 @@ export function PosSeatMapSale({ initialShowtimeId }: { initialShowtimeId?: stri
             <div className="flex h-64 items-center justify-center text-sm text-zinc-400">
               Select a showtime above to display seats.
             </div>
-          )}
-
-          {show3DPreview && adapted && seatMapQuery.data && (
-            <SeatViewingPerspective
-              seat={inspectedSeatGeometry}
-              screen={adapted.screenGeometry}
-              sections={seatMapQuery.data.sections}
-              selectedSeatIds={selectedSet}
-              movieTitle={seatMapQuery.data.showtime.movieTitle}
-            />
           )}
         </div>
 

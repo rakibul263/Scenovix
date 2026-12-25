@@ -80,6 +80,7 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
   const [promoBreakdown, setPromoBreakdown] = useState<BookingPriceBreakdownDto | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [show3DStage, setShow3DStage] = useState(true);
   const [serverTimeOffsetMs, setServerTimeOffsetMs] = useState(0);
 
   const holdIdemKeyRef = useRef<string>(generateIdemKey());
@@ -538,14 +539,6 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
           }
         }}
       />
-
-      <SeatViewingPerspective
-        seat={inspectedGeometry}
-        screen={adapted.screenGeometry}
-        sections={map.sections}
-        selectedSeatIds={selectedSeatIdSet}
-        movieTitle={map.showtime.movieTitle}
-      />
     </div>
   );
 
@@ -672,48 +665,79 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
           </div>
         ) : null}
 
-        {/* Main 2-Column Layout: SVG Map Left, Summary + Viewing Perspective Right */}
-        <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-          <div className="space-y-3">
-            {!hasActiveUnexpiredHold && (
-              <div className="bg-card/70 border-border/80 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
-                <div className="flex items-center gap-2 text-zinc-300">
-                  <Compass className="text-primary h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="font-medium">Quick pick best seats</span>
+        {/* Main 2-Column Layout: Integrated Full-Width 3D Theater + Seat Map Left, Clean Checkout Summary Right */}
+        <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+          <div className="min-w-0 space-y-4">
+            {/* Top Controls: Quick Pick Best Seats + 3D Auditorium Toggle */}
+            <div className="bg-card/80 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] px-3.5 py-2.5 text-xs">
+              {!hasActiveUnexpiredHold ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 text-zinc-300">
+                    <Compass className="text-primary h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="font-medium">Quick pick best seats</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[1, 2, 3, 4]
+                      .filter((cnt) => cnt <= maxSeatsPerBooking)
+                      .map((cnt) => (
+                        <Button
+                          key={cnt}
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={() => {
+                            const match = findBestAvailableSeatBlock(map, cnt);
+                            if (!match) {
+                              toast({
+                                variant: 'error',
+                                title: 'No contiguous seats found',
+                                description: `Could not find ${cnt} adjacent available seats in one row.`,
+                              });
+                              return;
+                            }
+                            holdIdemKeyRef.current = generateIdemKey();
+                            setConflictBanner(null);
+                            setHoldExpiredBanner(false);
+                            setSelectedSeatIds(match.seatIds);
+                            setInspectedSeatId(
+                              match.seatIds[Math.floor(match.seatIds.length / 2)] ?? null,
+                            );
+                          }}
+                        >
+                          {cnt} {cnt === 1 ? 'Seat' : 'Seats'}
+                        </Button>
+                      ))}
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {[1, 2, 3, 4]
-                    .filter((cnt) => cnt <= maxSeatsPerBooking)
-                    .map((cnt) => (
-                      <Button
-                        key={cnt}
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        onClick={() => {
-                          const match = findBestAvailableSeatBlock(map, cnt);
-                          if (!match) {
-                            toast({
-                              variant: 'error',
-                              title: 'No contiguous seats found',
-                              description: `Could not find ${cnt} adjacent available seats in one row.`,
-                            });
-                            return;
-                          }
-                          holdIdemKeyRef.current = generateIdemKey();
-                          setConflictBanner(null);
-                          setHoldExpiredBanner(false);
-                          setSelectedSeatIds(match.seatIds);
-                          setInspectedSeatId(
-                            match.seatIds[Math.floor(match.seatIds.length / 2)] ?? null,
-                          );
-                        }}
-                      >
-                        {cnt} {cnt === 1 ? 'Seat' : 'Seats'}
-                      </Button>
-                    ))}
-                </div>
-              </div>
+              ) : (
+                <span className="font-medium text-emerald-300">
+                  Seats held — complete checkout or release hold to edit selection
+                </span>
+              )}
+
+              <Button
+                type="button"
+                size="xs"
+                variant={show3DStage ? 'secondary' : 'outline'}
+                onClick={() => setShow3DStage((prev) => !prev)}
+              >
+                {show3DStage ? 'Hide 3D Hall View' : 'Show 3D Hall View'}
+              </Button>
+            </div>
+
+            {show3DStage && (
+              <SeatViewingPerspective
+                seat={inspectedGeometry}
+                screen={adapted.screenGeometry}
+                sections={map.sections}
+                selectedSeatIds={selectedSeatIdSet}
+                movieTitle={map.showtime.movieTitle}
+                movieBannerUrl={map.showtime.movieBannerUrl ?? map.showtime.moviePosterUrl}
+                onSelectSeatFrom3D={(seatId) => {
+                  setInspectedSeatId(seatId);
+                  handleToggleSeat(seatId);
+                }}
+              />
             )}
 
             <SeatMap
@@ -726,10 +750,7 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
             />
           </div>
 
-          <aside
-            aria-label="Selection summary and seat viewing preview"
-            className="hidden lg:block"
-          >
+          <aside aria-label="Selection summary and checkout" className="hidden lg:block">
             {summaryPanel}
           </aside>
         </div>

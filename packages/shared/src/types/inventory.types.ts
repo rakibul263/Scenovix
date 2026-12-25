@@ -102,6 +102,8 @@ export interface ShowtimeSeatMapResponseDto {
     movieId: string;
     movieTitle: string;
     movieSlug: string;
+    moviePosterUrl?: string | null;
+    movieBannerUrl?: string | null;
     durationMinutes: number;
     branchId: string;
     branchName: string;
