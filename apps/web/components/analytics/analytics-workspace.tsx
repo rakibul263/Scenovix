@@ -1,11 +1,12 @@
 'use client';
 
-import type {
-  AnalyticsDatePreset,
-  AnalyticsExportFormat,
-  AnalyticsFilterQueryDto,
-  AnalyticsGranularity,
-  AnalyticsReportDataset,
+import {
+  type AnalyticsDatePreset,
+  type AnalyticsExportFormat,
+  type AnalyticsFilterQueryDto,
+  type AnalyticsGranularity,
+  type AnalyticsReportDataset,
+  formatMoney,
 } from '@scenovix/shared';
 import {
   BarChart3,
@@ -487,45 +488,43 @@ function AnalyticsWorkspaceInner({
                       ) : null}
                     </CardTitle>
                     <CardDescription>
-                      {overview.fromDate} to {overview.toDate} · AOV {curr.currency}{' '}
-                      {curr.averageOrderValue}
+                      {overview.fromDate} to {overview.toDate} · Avg Ticket Order{' '}
+                      {formatMoney(curr.averageOrderValue, curr.currency)}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
                     <div>
                       <p className="text-muted-foreground">Gross Revenue</p>
                       <p className="text-sm font-bold">
-                        {curr.currency} {curr.grossRevenue}
+                        {formatMoney(curr.grossRevenue, curr.currency)}
                       </p>
                     </div>
                     <div>
                       <p className="text-muted-foreground">Settled Refunds</p>
                       <p className="text-sm font-semibold text-amber-400">
-                        -{curr.currency} {curr.settledRefundsAmount}
+                        -{formatMoney(curr.settledRefundsAmount, curr.currency)}
                       </p>
                     </div>
                     <div>
                       <p className="text-muted-foreground">Net Revenue</p>
                       <p className="text-sm font-bold text-emerald-400">
-                        {curr.currency} {curr.netRevenue}
+                        {formatMoney(curr.netRevenue, curr.currency)}
                       </p>
                     </div>
                     <div>
                       <p className="text-muted-foreground">Online Revenue</p>
                       <p className="font-medium">
-                        {curr.currency} {curr.onlineRevenue}
+                        {formatMoney(curr.onlineRevenue, curr.currency)}
                       </p>
                     </div>
                     <div>
                       <p className="text-muted-foreground">POS Revenue</p>
-                      <p className="font-medium">
-                        {curr.currency} {curr.posRevenue}
-                      </p>
+                      <p className="font-medium">{formatMoney(curr.posRevenue, curr.currency)}</p>
                     </div>
                     <div>
                       <p className="text-muted-foreground">Discounts / Tax</p>
                       <p className="font-medium">
-                        {curr.discountTotal} / {curr.taxTotal}
+                        {formatMoney(curr.discountTotal)} / {formatMoney(curr.taxTotal)}
                       </p>
                     </div>
                   </CardContent>
@@ -566,11 +565,8 @@ function AnalyticsWorkspaceInner({
                             {pt.bucketDate} ({pt.currency})
                           </span>
                           <span>
-                            Net:{' '}
-                            <strong>
-                              {pt.currency} {pt.netRevenue}
-                            </strong>{' '}
-                            · {pt.ticketsSold} tickets
+                            Net: <strong>{formatMoney(pt.netRevenue, pt.currency)}</strong> ·{' '}
+                            {pt.ticketsSold} tickets
                           </span>
                         </div>
                         <div className="bg-muted h-2.5 w-full overflow-hidden rounded-full">
@@ -611,8 +607,8 @@ function AnalyticsWorkspaceInner({
                         <td className="py-2 pr-3">{ch.currency}</td>
                         <td className="py-2 pr-3">{ch.settledBookings}</td>
                         <td className="py-2 pr-3">{ch.ticketsSold}</td>
-                        <td className="py-2 pr-3 font-medium">
-                          {ch.currency} {ch.grossRevenue}
+                        <td className="py-2 pr-3 font-medium tabular-nums">
+                          {formatMoney(ch.grossRevenue, ch.currency)}
                         </td>
                         <td className="py-2 text-right">{ch.sharePct}%</td>
                       </tr>
@@ -701,8 +697,10 @@ function AnalyticsWorkspaceInner({
                       <td className="py-2 pr-3">{m.currency}</td>
                       <td className="py-2 pr-3">{m.showtimesCount}</td>
                       <td className="py-2 pr-3">{m.ticketsSold}</td>
-                      <td className="py-2 pr-3">{m.grossRevenue}</td>
-                      <td className="py-2 pr-3 font-semibold text-emerald-400">{m.netRevenue}</td>
+                      <td className="py-2 pr-3">{formatMoney(m.grossRevenue, m.currency)}</td>
+                      <td className="py-2 pr-3 font-semibold text-emerald-400">
+                        {formatMoney(m.netRevenue, m.currency)}
+                      </td>
                       <td className="py-2 pr-3">{m.occupancyRatePct}%</td>
                       <td className="py-2 text-right">{m.checkInRatePct}%</td>
                     </tr>
@@ -758,9 +756,7 @@ function AnalyticsWorkspaceInner({
                         {s.heldSeats} / {s.blockedSeats}
                       </td>
                       <td className="py-2 pr-3 font-semibold">{s.occupancyRatePct}%</td>
-                      <td className="py-2 text-right">
-                        {s.currency} {s.grossRevenue}
-                      </td>
+                      <td className="py-2 text-right">{formatMoney(s.grossRevenue, s.currency)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -873,7 +869,7 @@ function AnalyticsWorkspaceInner({
                       <td className="py-2 pr-3 text-rose-400">{p.failedCount}</td>
                       <td className="py-2 pr-3">{p.successRatePct}%</td>
                       <td className="py-2 text-right font-semibold">
-                        {p.currency} {p.grossPaidAmount}
+                        {formatMoney(p.grossPaidAmount, p.currency)}
                       </td>
                     </tr>
                   ))}
@@ -895,10 +891,10 @@ function AnalyticsWorkspaceInner({
                 </CardHeader>
                 <CardContent className="grid grid-cols-2 gap-2 text-xs">
                   <div>
-                    Settled: {rc.succeededCount} ({rc.currency} {rc.succeededAmount})
+                    Settled: {rc.succeededCount} ({formatMoney(rc.succeededAmount, rc.currency)})
                   </div>
                   <div>
-                    Pending: {rc.pendingCount} ({rc.currency} {rc.pendingAmount})
+                    Pending: {rc.pendingCount} ({formatMoney(rc.pendingAmount, rc.currency)})
                   </div>
                   <div>
                     Full / Partial Bookings: {rc.fullRefundBookingsCount} /{' '}
@@ -937,7 +933,7 @@ function AnalyticsWorkspaceInner({
                         <td className="py-2 pr-3">{rf.status}</td>
                         <td className="py-2 pr-3">{rf.reason}</td>
                         <td className="py-2 text-right font-medium">
-                          {rf.currency} {rf.amount}
+                          {formatMoney(rf.amount, rf.currency)}
                         </td>
                       </tr>
                     ))}
@@ -984,17 +980,17 @@ function AnalyticsWorkspaceInner({
                       <td className="py-2 pr-3">{c.shiftsCount}</td>
                       <td className="py-2 pr-3">{c.transactionsCount}</td>
                       <td className="py-2 pr-3 font-semibold">
-                        {c.currency} {c.grossSalesTotal}
+                        {formatMoney(c.grossSalesTotal, c.currency)}
                       </td>
-                      <td className="py-2 pr-3">{c.expectedCashTotal}</td>
-                      <td className="py-2 pr-3">{c.actualCashTotal}</td>
+                      <td className="py-2 pr-3">{formatMoney(c.expectedCashTotal, c.currency)}</td>
+                      <td className="py-2 pr-3">{formatMoney(c.actualCashTotal, c.currency)}</td>
                       <td
                         className={cn(
                           'py-2 text-right font-mono font-semibold',
                           Number(c.varianceTotal) === 0 ? 'text-emerald-400' : 'text-amber-400',
                         )}
                       >
-                        {c.currency} {c.varianceTotal}
+                        {formatMoney(c.varianceTotal, c.currency)}
                       </td>
                     </tr>
                   ))}

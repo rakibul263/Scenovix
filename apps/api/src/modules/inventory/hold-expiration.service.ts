@@ -36,7 +36,7 @@ export class HoldExpirationService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    const pollMs = Math.max(2000, Number(process.env.HOLD_EXPIRATION_POLL_MS ?? 10_000));
+    const pollMs = Math.max(2000, Number(process.env.HOLD_EXPIRATION_POLL_MS ?? 20_000));
     this.intervalHandle = setInterval(() => {
       void this.expireOverdueHolds().catch((err) => {
         this.logger.warn(

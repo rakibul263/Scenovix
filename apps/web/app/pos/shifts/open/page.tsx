@@ -17,7 +17,7 @@ export default function PosOpenShiftPage() {
   const { openShift } = usePosMutations();
 
   const [terminalId, setTerminalId] = useState('');
-  const [openingCashBalance, setOpeningCashBalance] = useState('100.00');
+  const [openingCashBalance, setOpeningCashBalance] = useState('5000');
   const [openingNotes, setOpeningNotes] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -110,12 +110,12 @@ export default function PosOpenShiftPage() {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="opening-cash-float">Opening Cash Balance</Label>
+          <Label htmlFor="opening-cash-float">Opening Cash Balance (৳)</Label>
           <Input
             id="opening-cash-float"
             value={openingCashBalance}
             onChange={(e) => setOpeningCashBalance(e.target.value)}
-            placeholder="100.00"
+            placeholder="5000"
             required
             className="bg-zinc-950 font-mono"
           />

@@ -65,6 +65,7 @@ import { DatabaseService } from '../../database/database.service';
 import { AuditService } from '../audit/audit.service';
 import { BookingPricingService } from '../bookings/booking-pricing.service';
 import { BookingsService } from '../bookings/bookings.service';
+import { CatalogueCacheService } from '../catalogue-cache/catalogue-cache.service';
 import { InventoryIdempotencyService } from '../inventory/inventory-idempotency.service';
 import { type PostCommitSeatChange, SeatRealtimeService } from '../inventory/seat-realtime.service';
 import { PaymentProviderRegistryService } from '../payment-providers/payment-provider-registry.service';
@@ -119,6 +120,7 @@ export class PosSalesService {
     private readonly realtimePublisher: RealtimeEventPublisher,
     private readonly outboxProcessor: EventOutboxProcessor,
     private readonly auditService: AuditService,
+    private readonly catalogueCache: CatalogueCacheService,
   ) {}
 
   async listBranchShowtimes(
@@ -132,6 +134,29 @@ export class PosSalesService {
     showtimes: PosShowtimeSummaryDto[];
   }> {
     const branch = await this.posAccessService.resolveEmployeeBranchContext(actor, query.branchId);
+    const cacheKey = `pos:showtimes:${branch.branchId}:${query.movieId ?? 'all'}:${query.date ?? 'all'}:${query.search?.trim() ?? ''}`;
+    return this.catalogueCache.getOrSet(
+      cacheKey,
+      async () => this.computeBranchShowtimes(branch, query),
+      8_000,
+    );
+  }
+
+  private async computeBranchShowtimes(
+    branch: {
+      branchId: string;
+      branchName: string;
+      branchCurrency: string;
+      branchTimezone: string;
+    },
+    query: ListPosShowtimesQueryDto,
+  ): Promise<{
+    branchId: string;
+    branchName: string;
+    branchCurrency: string;
+    branchTimezone: string;
+    showtimes: PosShowtimeSummaryDto[];
+  }> {
     const db = this.databaseService.getClient();
 
     const conditions = [
@@ -1012,6 +1037,10 @@ export class PosSalesService {
         },
       );
     }
+
+    this.catalogueCache.invalidatePrefix('pos:');
+    this.catalogueCache.invalidatePrefix('admin:dashboard:');
+    this.catalogueCache.invalidatePrefix('public:showtimes:');
 
     const [saleDetail, activeShiftState] = await Promise.all([
       this.bookingsService.loadBookingDetailWithinExecutor(db, txOutcome.result.bookingId),

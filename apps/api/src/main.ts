@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { gzip } from 'node:zlib';
 
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -21,6 +22,7 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger,
     bufferLogs: true,
+    rawBody: true,
   });
 
   app.set('trust proxy', 1);
@@ -31,6 +33,44 @@ async function bootstrap(): Promise<void> {
       rawHeaderId && SAFE_REQUEST_ID_PATTERN.test(rawHeaderId) ? rawHeaderId : randomUUID();
     res.setHeader('X-Request-Id', requestId);
     requestContextStorage.run({ requestId }, () => next());
+  });
+
+  // Compress larger JSON/text API payloads with gzip when supported by client
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const acceptEncoding = req.get('accept-encoding') ?? '';
+    if (!/\bgzip\b/i.test(acceptEncoding)) {
+      next();
+      return;
+    }
+
+    const originalJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      if (res.headersSent) {
+        return originalJson(body);
+      }
+      const serialized = JSON.stringify(body);
+      if (!serialized || serialized.length < 1024) {
+        return originalJson(body);
+      }
+      gzip(Buffer.from(serialized, 'utf8'), (err, compressed) => {
+        if (res.headersSent) {
+          return;
+        }
+        if (err || compressed.length >= serialized.length) {
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(serialized);
+          return;
+        }
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Length', String(compressed.length));
+        res.end(compressed);
+      });
+      return res;
+    }) as Response['json'];
+
+    next();
   });
 
   app.useBodyParser('json', { limit: '1mb' });

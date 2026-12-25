@@ -75,18 +75,20 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15
+    env:
+      PRODUCTION_API_DEPLOY_HOOK_URL: ${{ secrets.PRODUCTION_API_DEPLOY_HOOK_URL }}
+      PRODUCTION_WORKER_DEPLOY_HOOK_URL: ${{ secrets.PRODUCTION_WORKER_DEPLOY_HOOK_URL }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - name: Trigger production API service rollout
-        if: ${{ secrets.PRODUCTION_API_DEPLOY_HOOK_URL != '' }}
-        env:
-          HOOK_URL: ${{ secrets.PRODUCTION_API_DEPLOY_HOOK_URL }}
-        run: curl --fail-with-body -X POST "$HOOK_URL"
+        if: ${{ env.PRODUCTION_API_DEPLOY_HOOK_URL != '' }}
+        run: curl --fail-with-body -X POST "$PRODUCTION_API_DEPLOY_HOOK_URL"
 
       - name: Trigger production background worker rollout (if separate service)
-        if: ${{ secrets.PRODUCTION_WORKER_DEPLOY_HOOK_URL != '' }}
-        env:
-          HOOK_URL: ${{ secrets.PRODUCTION_WORKER_DEPLOY_HOOK_URL }}
-        run: curl --fail-with-body -X POST "$HOOK_URL"
+        if: ${{ env.PRODUCTION_WORKER_DEPLOY_HOOK_URL != '' }}
+        run: curl --fail-with-body -X POST "$PRODUCTION_WORKER_DEPLOY_HOOK_URL"
 
       - name: Verify production API readiness probe before frontend rollout
         if: ${{ vars.PRODUCTION_API_URL != '' }}
@@ -103,11 +105,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter @scenovix/web...
 
       - name: Deploy production Next.js frontend
-        if: ${{ secrets.VERCEL_TOKEN != '' && secrets.VERCEL_ORG_ID != '' && secrets.VERCEL_PROJECT_ID != '' }}
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        if: ${{ env.VERCEL_TOKEN != '' && env.VERCEL_ORG_ID != '' && env.VERCEL_PROJECT_ID != '' }}
         run: |
           npx vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
           npx vercel build --prod --token="$VERCEL_TOKEN"

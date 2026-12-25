@@ -605,7 +605,7 @@ export class ShowtimesService {
             pricingCurrency:
               dto.basePrice !== undefined
                 ? dto.basePrice
-                  ? (branchRow?.currency ?? existing.pricingCurrency ?? 'USD')
+                  ? (branchRow?.currency ?? existing.pricingCurrency ?? 'BDT')
                   : null
                 : existing.pricingCurrency,
             pricingPresetName:
@@ -622,7 +622,7 @@ export class ShowtimesService {
             showtimeId,
             existing.branchId,
             lockedScreen.screenType,
-            branchRow?.currency ?? existing.pricingCurrency ?? 'USD',
+            branchRow?.currency ?? existing.pricingCurrency ?? 'BDT',
             dto.pricingPresetName?.trim() ||
               existing.pricingPresetName ||
               'Showtime Category Pricing',

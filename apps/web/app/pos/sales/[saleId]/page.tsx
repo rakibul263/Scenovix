@@ -1,6 +1,6 @@
 'use client';
 
-import { PermissionCode } from '@scenovix/shared';
+import { formatMoney, PermissionCode } from '@scenovix/shared';
 import { ArrowLeft, Printer, RotateCcw, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -69,7 +69,9 @@ export default function PosSaleDetailPage() {
         ...(refundAmount.trim() ? { amount: refundAmount.trim() } : {}),
         idempotencyKey: crypto.randomUUID(),
       });
-      setActionSuccess(`Refund ${refunded.status}: ${refunded.currency} ${refunded.amount}.`);
+      setActionSuccess(
+        `Refund ${refunded.status}: ${formatMoney(refunded.amount, refunded.currency)}.`,
+      );
       setRefundReason('');
       setRefundAmount('');
     } catch (err) {
@@ -149,7 +151,7 @@ export default function PosSaleDetailPage() {
                   </span>
                 </div>
                 <span className="font-mono text-zinc-200">
-                  {seat.currency} {seat.ticketPrice}
+                  {formatMoney(seat.ticketPrice, seat.currency)}
                 </span>
               </div>
             ))}
@@ -158,28 +160,21 @@ export default function PosSaleDetailPage() {
           <div className="space-y-1.5 border-t border-zinc-800 pt-3 text-xs tabular-nums">
             <div className="flex justify-between text-zinc-400">
               <span>Subtotal</span>
-              <span>
-                {sale.currency} {sale.subtotal}
-              </span>
+              <span>{formatMoney(sale.subtotal, sale.currency)}</span>
             </div>
             <div className="flex justify-between text-zinc-400">
               <span>Discount</span>
-              <span>
-                -{sale.currency} {sale.discountAmount}
-              </span>
+              <span>-{formatMoney(sale.discountAmount, sale.currency)}</span>
             </div>
             <div className="flex justify-between text-zinc-400">
               <span>Fees & Tax</span>
               <span>
-                {sale.currency}{' '}
-                {(Number(sale.serviceFeeAmount) + Number(sale.taxAmount)).toFixed(2)}
+                {formatMoney(Number(sale.serviceFeeAmount) + Number(sale.taxAmount), sale.currency)}
               </span>
             </div>
             <div className="flex justify-between text-sm font-bold text-white">
               <span>Total Amount</span>
-              <span>
-                {sale.currency} {sale.totalAmount}
-              </span>
+              <span>{formatMoney(sale.totalAmount, sale.currency)}</span>
             </div>
           </div>
         </div>

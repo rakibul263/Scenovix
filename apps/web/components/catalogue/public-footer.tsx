@@ -26,7 +26,7 @@ export function PublicFooter() {
           </div>
 
           <div className="space-y-3">
-            <h2 className="text-sm font-semibold tracking-wide uppercase">Explore</h2>
+            <h2 className="text-sm font-semibold text-white">Explore</h2>
             <ul className="text-muted-foreground space-y-2 text-sm">
               <li>
                 <Link href="/movies" className="hover:text-foreground transition-colors">
@@ -52,7 +52,7 @@ export function PublicFooter() {
           </div>
 
           <div className="space-y-3">
-            <h2 className="text-sm font-semibold tracking-wide uppercase">Cinema Locations</h2>
+            <h2 className="text-sm font-semibold text-white">Cinema locations</h2>
             {branches.length === 0 ? (
               <p className="text-muted-foreground text-sm">
                 Active cinema branches appear here once published.
@@ -77,7 +77,7 @@ export function PublicFooter() {
           </div>
 
           <div className="space-y-3">
-            <h2 className="text-sm font-semibold tracking-wide uppercase">Account & Portals</h2>
+            <h2 className="text-sm font-semibold text-white">Account &amp; portals</h2>
             <ul className="text-muted-foreground space-y-2 text-sm">
               <li>
                 <Link href="/login" className="hover:text-foreground transition-colors">

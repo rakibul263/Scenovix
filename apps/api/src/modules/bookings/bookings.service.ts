@@ -42,6 +42,7 @@ import {
   type BookingSummaryDto,
   type CancellationPolicySnapshotDto,
   type PaginatedResponse,
+  type PaymentMethodValue,
   type PaymentStatusValue,
 } from '@scenovix/shared';
 
@@ -288,7 +289,7 @@ export class BookingsService {
     let bookingRefForEvents = '';
     let branchIdForAudit: string | null = null;
     let totalAmountForEvent = '0.00';
-    let currencyForEvent = 'USD';
+    let currencyForEvent = 'BDT';
 
     let outcome: { bookingId: string; detail?: BookingDetailDto };
 
@@ -946,7 +947,7 @@ export class BookingsService {
       payments: paymentRows.map((p) => ({
         id: p.id,
         provider: p.provider,
-        paymentMethod: p.paymentMethod,
+        paymentMethod: p.paymentMethod as PaymentMethodValue,
         status: p.status as PaymentStatusValue,
         amount: p.amount,
         currency: p.currency,

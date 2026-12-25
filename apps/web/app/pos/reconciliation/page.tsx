@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney } from '@scenovix/shared';
 import { Scale } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -86,18 +87,22 @@ export default function PosReconciliationPage() {
                     </p>
                   </td>
                   <td className="px-4 py-3 font-mono text-zinc-200 tabular-nums">
-                    {shift.currency}{' '}
-                    {shift.reconciliation?.expectedCash ?? shift.expectedCashInDrawer}
+                    {formatMoney(
+                      shift.reconciliation?.expectedCash ?? shift.expectedCashInDrawer,
+                      shift.currency,
+                    )}
                   </td>
                   <td className="px-4 py-3 font-mono text-zinc-200 tabular-nums">
-                    {shift.currency}{' '}
-                    {shift.reconciliation?.actualCash ?? shift.closingCashBalance ?? '0.00'}
+                    {formatMoney(
+                      shift.reconciliation?.actualCash ?? shift.closingCashBalance ?? '0',
+                      shift.currency,
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     {shift.reconciliation ? (
                       <div className="space-y-1">
                         <span className="font-mono font-semibold text-white">
-                          {shift.currency} {shift.reconciliation.difference}
+                          {formatMoney(shift.reconciliation.difference, shift.currency)}
                         </span>
                         <div>
                           <ReconciliationStatusBadge status={shift.reconciliation.status} />

@@ -51,7 +51,7 @@ const DEFAULT_SETTINGS = {
     platformName: 'Scenovix',
     platformLogoUrl: '',
     defaultTimezone: 'Asia/Dhaka',
-    defaultCurrency: 'USD',
+    defaultCurrency: 'BDT',
     defaultLanguage: 'en',
   },
   regional: {

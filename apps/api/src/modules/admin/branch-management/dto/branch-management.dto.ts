@@ -175,7 +175,7 @@ export class CreateBranchDto {
   @IsOptional()
   @IsString()
   @Length(3, 3)
-  currency?: string = 'USD';
+  currency?: string = 'BDT';
 
   @IsString()
   @Matches(/^\d{2}:\d{2}(:\d{2})?$/, { message: 'Opening time must use HH:MM format.' })

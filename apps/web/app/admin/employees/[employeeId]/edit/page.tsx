@@ -6,13 +6,14 @@ import {
   EMPLOYEE_ROLE_CODES,
   RoleCode,
 } from '@scenovix/shared';
-import { ArrowLeft, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, KeyRound, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { AdminShell } from '@/components/admin/admin-shell';
 import { EmptyStateCard } from '@/components/admin/status-badges';
+import { PasswordInput } from '@/components/auth/password-input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -22,6 +23,7 @@ import { useToast } from '@/components/ui/toast';
 import {
   useAdminBranches,
   useAdminEmployee,
+  useResetEmployeePassword,
   useUpdateEmployee,
   useUpdateEmployeeBranchAssignments,
   useUpdateEmployeeRoles,
@@ -45,6 +47,11 @@ function EditEmployeeForms({
   const updateProfileMutation = useUpdateEmployee(employee.id);
   const updateAssignmentsMutation = useUpdateEmployeeBranchAssignments(employee.id);
   const updateRolesMutation = useUpdateEmployeeRoles(employee.id);
+  const resetPasswordMutation = useResetEmployeePassword(employee.id);
+
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordReason, setPasswordReason] = useState('');
 
   const [fullName, setFullName] = useState(employee.fullName);
   const [phone, setPhone] = useState(employee.phone ?? '');
@@ -337,6 +344,92 @@ function EditEmployeeForms({
               {updateRolesMutation.isPending ? 'Updating...' : 'Apply Branch Role'}
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Branch Account Password Control</CardTitle>
+          <CardDescription>
+            Change this branch manager/staff password anytime as Super Admin without needing their
+            old password.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (newPassword !== confirmPassword) {
+                toast({
+                  title: 'Passwords do not match',
+                  description: 'New password and confirmation must match.',
+                  variant: 'error',
+                });
+                return;
+              }
+              try {
+                await resetPasswordMutation.mutateAsync({
+                  newPassword,
+                  reason: passwordReason.trim() || undefined,
+                  revokeSessions: true,
+                });
+                toast({
+                  title: 'Password updated',
+                  description: 'Branch staff password updated and existing sessions revoked.',
+                  variant: 'success',
+                });
+                setNewPassword('');
+                setConfirmPassword('');
+                setPasswordReason('');
+              } catch (error) {
+                toast({
+                  title: 'Password reset failed',
+                  description:
+                    error instanceof ApiClientError
+                      ? error.message
+                      : 'Password must include uppercase, lowercase, number, and symbol.',
+                  variant: 'error',
+                });
+              }
+            }}
+            className="grid gap-4 sm:grid-cols-2"
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-emp-new-password">New Password</Label>
+              <PasswordInput
+                id="edit-emp-new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Min 8 chars (A-Z, a-z, 0-9, symbol)"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-emp-confirm-password">Confirm New Password</Label>
+              <PasswordInput
+                id="edit-emp-confirm-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter new password"
+                required
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="edit-emp-password-reason">Audit Reason (Optional)</Label>
+              <Input
+                id="edit-emp-password-reason"
+                value={passwordReason}
+                onChange={(e) => setPasswordReason(e.target.value)}
+                placeholder="Admin reset without old password..."
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Button type="submit" size="sm" disabled={resetPasswordMutation.isPending}>
+                <KeyRound className="h-4 w-4" />
+                {resetPasswordMutation.isPending ? 'Updating...' : 'Update Branch Password'}
+              </Button>
+            </div>
+          </form>
         </CardContent>
       </Card>
     </div>

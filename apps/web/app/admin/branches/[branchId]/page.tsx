@@ -283,9 +283,16 @@ export default function AdminBranchDetailPage() {
                           <UserStatusBadge status={emp.accountStatus} />
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button variant="ghost" size="xs" asChild>
-                            <Link href={`/admin/employees/${emp.userId}`}>View</Link>
-                          </Button>
+                          <div className="flex justify-end gap-1.5">
+                            <Button variant="outline" size="xs" asChild>
+                              <Link href={`/admin/employees/${emp.userId}?resetPassword=1`}>
+                                Reset Password
+                              </Link>
+                            </Button>
+                            <Button variant="ghost" size="xs" asChild>
+                              <Link href={`/admin/employees/${emp.userId}`}>View</Link>
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}

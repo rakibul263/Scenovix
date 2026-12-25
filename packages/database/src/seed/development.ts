@@ -1,5 +1,5 @@
 import argon2 from 'argon2';
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, like, sql } from 'drizzle-orm';
 
 import { closeDatabaseConnection, getDb, verifyDatabaseConnection } from '../client';
 import { loadDatabaseEnv } from '../config';
@@ -26,6 +26,7 @@ import {
   seats,
   showtimes,
   showtimeSeats,
+  systemSettings,
   ticketPricingRules,
   userCredentials,
   userProfiles,
@@ -411,7 +412,7 @@ export async function runDevelopmentSeed(): Promise<void> {
           categoryType: 'PREMIUM',
           description: 'Enhanced sightline seating',
           colorHex: '#2563eb',
-          basePriceMultiplier: '1.35',
+          basePriceMultiplier: '1.25',
           isAccessibleDefault: false,
           displayOrder: 1,
         },
@@ -421,7 +422,7 @@ export async function runDevelopmentSeed(): Promise<void> {
           categoryType: 'VIP',
           description: 'Luxury recliner seating',
           colorHex: '#d97706',
-          basePriceMultiplier: '1.80',
+          basePriceMultiplier: '1.75',
           isAccessibleDefault: false,
           displayOrder: 2,
         },
@@ -446,7 +447,12 @@ export async function runDevelopmentSeed(): Promise<void> {
           displayOrder: 4,
         },
       ])
-      .onConflictDoNothing({ target: seatCategories.code });
+      .onConflictDoUpdate({
+        target: seatCategories.code,
+        set: {
+          basePriceMultiplier: sql`excluded.base_price_multiplier`,
+        },
+      });
 
     const categoryList = await tx.select().from(seatCategories);
     const categoryMap = new Map(categoryList.map((c) => [c.code, c.id]));
@@ -454,49 +460,65 @@ export async function runDevelopmentSeed(): Promise<void> {
     const premiumCatId = categoryMap.get('PREMIUM')!;
     const vipCatId = categoryMap.get('VIP')!;
 
-    // 4. Seed Branches
+    // 4. Seed Branches (Bangladesh BDT Whole-Taka Flagships)
     const branchSpecs = [
       {
-        name: 'Scenovix Branch 01',
+        name: 'Scenovix Bashundhara Cineplex',
         code: 'BR-01',
         slug: 'scenovix-branch-01',
-        description: 'Flagship multi-screen cinema complex',
-        address: '100 Cinema Plaza',
-        city: 'New York',
-        country: 'US',
-        postalCode: '10001',
-        phone: '+1-555-0101',
+        description: 'Flagship multi-screen IMAX & luxury cinema complex in Dhaka',
+        address: 'Bashundhara City Level 8, Panthapath',
+        city: 'Dhaka',
+        country: 'BD',
+        postalCode: '1215',
+        phone: '+880-1711-000101',
         email: 'branch01@scenovix.local',
-        latitude: '40.750500',
-        longitude: '-73.993400',
+        latitude: '23.750900',
+        longitude: '90.391000',
         openingTime: '09:00:00',
         closingTime: '23:59:00',
-        timezone: 'America/New_York',
-        currency: 'USD',
+        timezone: 'Asia/Dhaka',
+        currency: 'BDT',
         status: 'ACTIVE' as const,
       },
       {
-        name: 'Scenovix Branch 02',
+        name: 'Scenovix Banani Multiplex',
         code: 'BR-02',
         slug: 'scenovix-branch-02',
-        description: 'West End boutique multiplex cinema',
-        address: '220 Projector Street',
-        city: 'London',
-        country: 'GB',
-        postalCode: 'SW1A 1AA',
-        phone: '+44-20-7946-0202',
+        description: 'Boutique Dolby Atmos cinema lounge in Banani, Dhaka',
+        address: 'Road 11, Banani Commercial Area',
+        city: 'Dhaka',
+        country: 'BD',
+        postalCode: '1213',
+        phone: '+880-1711-000202',
         email: 'branch02@scenovix.local',
-        latitude: '51.509865',
-        longitude: '-0.118092',
+        latitude: '23.793700',
+        longitude: '90.406600',
         openingTime: '10:00:00',
         closingTime: '23:45:00',
-        timezone: 'Europe/London',
-        currency: 'GBP',
+        timezone: 'Asia/Dhaka',
+        currency: 'BDT',
         status: 'ACTIVE' as const,
       },
     ];
 
-    await tx.insert(branches).values(branchSpecs).onConflictDoNothing({ target: branches.code });
+    await tx
+      .insert(branches)
+      .values(branchSpecs)
+      .onConflictDoUpdate({
+        target: branches.code,
+        set: {
+          name: sql`excluded.name`,
+          description: sql`excluded.description`,
+          address: sql`excluded.address`,
+          city: sql`excluded.city`,
+          country: sql`excluded.country`,
+          postalCode: sql`excluded.postal_code`,
+          phone: sql`excluded.phone`,
+          timezone: sql`excluded.timezone`,
+          currency: sql`excluded.currency`,
+        },
+      });
 
     const branchRows = await tx.select().from(branches);
     const branchMap = new Map(branchRows.map((b) => [b.code, b]));
@@ -510,18 +532,24 @@ export async function runDevelopmentSeed(): Promise<void> {
           branchId: branch01.id,
           defaultHoldDurationSeconds: 600,
           maxSeatsPerBooking: 10,
-          taxRatePercent: '8.87',
-          serviceFeeAmount: '1.50',
+          taxRatePercent: '0.00',
+          serviceFeeAmount: '0.00',
         },
         {
           branchId: branch02.id,
           defaultHoldDurationSeconds: 600,
           maxSeatsPerBooking: 8,
-          taxRatePercent: '20.00',
-          serviceFeeAmount: '1.25',
+          taxRatePercent: '0.00',
+          serviceFeeAmount: '0.00',
         },
       ])
-      .onConflictDoNothing({ target: branchSettings.branchId });
+      .onConflictDoUpdate({
+        target: branchSettings.branchId,
+        set: {
+          taxRatePercent: sql`excluded.tax_rate_percent`,
+          serviceFeeAmount: sql`excluded.service_fee_amount`,
+        },
+      });
 
     await tx
       .insert(posTerminals)
@@ -678,7 +706,14 @@ export async function runDevelopmentSeed(): Promise<void> {
       jobTitle: 'POS Cashier',
     });
 
-    // 6. Seed Genres & Movies
+    await ensureUser({
+      email: 'customer@scenovix.local',
+      firstName: 'Ayan',
+      lastName: 'Rahman',
+      roleCode: 'CUSTOMER',
+    });
+
+    // 6. Seed Genres & Movies (6 rich movies with verified Cloudinary artwork)
     await tx
       .insert(genres)
       .values([
@@ -686,74 +721,239 @@ export async function runDevelopmentSeed(): Promise<void> {
         { name: 'Action', slug: 'action', description: 'High-tempo action and stunt features' },
         { name: 'Drama', slug: 'drama', description: 'Character-driven dramatic cinema' },
         { name: 'Thriller', slug: 'thriller', description: 'Suspense and mystery features' },
+        {
+          name: 'Adventure',
+          slug: 'adventure',
+          description: 'Grand expedition and historical adventure cinema',
+        },
+        {
+          name: 'Animation',
+          slug: 'animation',
+          description: 'Animated family and fantasy cinema',
+        },
       ])
       .onConflictDoNothing({ target: genres.slug });
 
     const genreRows = await tx.select().from(genres);
     const genreMap = new Map(genreRows.map((g) => [g.slug, g.id]));
 
+    const movieSpecs = [
+      {
+        title: 'Orbital Horizon',
+        originalTitle: 'Orbital Horizon',
+        slug: 'orbital-horizon',
+        description: 'An interstellar navigation crew races to stabilize a collapsing gateway.',
+        fullSynopsis:
+          'When an outer-rim wormhole destabilizes, Commander Lin and the Orbital Horizon crew embark on a high-stakes mission to restore the transit corridor before deep-space colonies lose contact.',
+        durationMinutes: 142,
+        releaseDate: '2026-11-01',
+        language: 'English',
+        supportedLanguages: ['English', 'Bangla'],
+        subtitleLanguages: ['English', 'Bangla'],
+        productionCountry: 'United States',
+        ageRating: 'PG-13',
+        ageRatingSystem: 'MPAA',
+        director: 'Elena Vance',
+        status: 'NOW_SHOWING' as const,
+        publishedAt: new Date(),
+        posterUrl:
+          'https://res.cloudinary.com/ldwnaslc/image/upload/v1796201734/scenovix/movies/22d5e23f-21f3-492a-ad60-de6bc3fae7ac.jpg',
+        bannerUrl:
+          'https://res.cloudinary.com/ldwnaslc/image/upload/c_fill,g_auto,w_1280,h_640,q_auto,f_auto/v1796201734/scenovix/movies/22d5e23f-21f3-492a-ad60-de6bc3fae7ac.jpg',
+        genreSlugs: ['sci-fi', 'action'],
+        leadActor: 'Aria Chen',
+        leadCharacter: 'Commander Lin',
+      },
+      {
+        title: 'The Midnight Projectionist',
+        originalTitle: 'The Midnight Projectionist',
+        slug: 'the-midnight-projectionist',
+        description: 'A restored 70mm reel uncovers a forgotten cinematic mystery.',
+        fullSynopsis:
+          'In a historic picture palace, archivist Arthur Vance discovers an uncredited 1960s 70mm reel whose missing frames reveal an unsolved disappearance behind the projection booth.',
+        durationMinutes: 118,
+        releaseDate: '2026-11-15',
+        language: 'English',
+        supportedLanguages: ['English'],
+        subtitleLanguages: ['English', 'Bangla'],
+        productionCountry: 'United Kingdom',
+        ageRating: 'PG',
+        ageRatingSystem: 'BBFC',
+        director: 'Marcus Sterling',
+        status: 'NOW_SHOWING' as const,
+        publishedAt: new Date(),
+        posterUrl:
+          'https://res.cloudinary.com/ldwnaslc/image/upload/v1796201741/scenovix/movies/213df5a5-c1e8-472d-a8cd-39471ee1bfba.jpg',
+        bannerUrl:
+          'https://res.cloudinary.com/ldwnaslc/image/upload/c_fill,g_auto,w_1280,h_640,q_auto,f_auto/v1796201741/scenovix/movies/213df5a5-c1e8-472d-a8cd-39471ee1bfba.jpg',
+        genreSlugs: ['drama', 'thriller'],
+        leadActor: 'Julian Cross',
+        leadCharacter: 'Arthur Vance',
+      },
+      {
+        title: 'Dhaka Express',
+        originalTitle: 'Dhaka Express',
+        slug: 'dhaka-express',
+        description: 'A high-octane nocturnal pursuit across neon-lit Dhaka highways.',
+        fullSynopsis:
+          'When an encrypted courier drive vanishes in the midnight rain of Dhaka, an ex-track driver has until sunrise to outrun three syndicates across crowded bridges and elevated expressways.',
+        durationMinutes: 134,
+        releaseDate: '2026-11-22',
+        language: 'Bangla',
+        supportedLanguages: ['Bangla', 'English'],
+        subtitleLanguages: ['English'],
+        productionCountry: 'Bangladesh',
+        ageRating: 'UA',
+        ageRatingSystem: 'BFDC',
+        director: 'Tariq Mahmud',
+        status: 'NOW_SHOWING' as const,
+        publishedAt: new Date(),
+        posterUrl:
+          'https://res.cloudinary.com/ldwnaslc/image/upload/v1796201744/scenovix/movies/eed3e9fe-efb3-4b8e-b117-3163002c60c3.jpg',
+        bannerUrl:
+          'https://res.cloudinary.com/ldwnaslc/image/upload/c_fill,g_auto,w_1280,h_640,q_auto,f_auto/v1796201744/scenovix/movies/eed3e9fe-efb3-4b8e-b117-3163002c60c3.jpg',
+        genreSlugs: ['action', 'thriller'],
+        leadActor: 'Rafiq Hasan',
+        leadCharacter: 'Inspector Zayan',
+      },
+      {
+        title: 'Monsoon Kingdom',
+        originalTitle: 'Monsoon Kingdom',
+        slug: 'monsoon-kingdom',
+        description: 'An epic delta saga of courage amidst breaking monsoon skies.',
+        fullSynopsis:
+          'Set along the ancient river fortresses of Bengal, a young cartographer rallies villagers and riverboat captains to safeguard a centuries-old archive before the great flood tide arrives.',
+        durationMinutes: 148,
+        releaseDate: '2026-11-28',
+        language: 'Bangla',
+        supportedLanguages: ['Bangla', 'English'],
+        subtitleLanguages: ['English'],
+        productionCountry: 'Bangladesh',
+        ageRating: 'PG',
+        ageRatingSystem: 'BFDC',
+        director: 'Nusrat Jahan',
+        status: 'NOW_SHOWING' as const,
+        publishedAt: new Date(),
+        posterUrl:
+          'https://res.cloudinary.com/ldwnaslc/image/upload/v1796201747/scenovix/movies/d71515f7-3b80-4d94-8e85-8f68cbbdca82.jpg',
+        bannerUrl:
+          'https://res.cloudinary.com/ldwnaslc/image/upload/c_fill,g_auto,w_1280,h_640,q_auto,f_auto/v1796201747/scenovix/movies/d71515f7-3b80-4d94-8e85-8f68cbbdca82.jpg',
+        genreSlugs: ['adventure', 'drama'],
+        leadActor: 'Farhan Kabir',
+        leadCharacter: 'Arif Chowdhury',
+      },
+      {
+        title: 'Velvet Vault',
+        originalTitle: 'Velvet Vault',
+        slug: 'velvet-vault',
+        description: 'One museum, three thieves, and seventy-two minutes inside the laser grid.',
+        fullSynopsis:
+          'A master illusionist and an acoustics engineer stage a dazzling decoy exhibition to recover a stolen sapphire crown locked inside an obsidian vault.',
+        durationMinutes: 126,
+        releaseDate: '2026-11-30',
+        language: 'English',
+        supportedLanguages: ['English', 'Bangla'],
+        subtitleLanguages: ['Bangla', 'English'],
+        productionCountry: 'United States',
+        ageRating: 'PG-13',
+        ageRatingSystem: 'MPAA',
+        director: 'Dev Kapoor',
+        status: 'NOW_SHOWING' as const,
+        publishedAt: new Date(),
+        posterUrl:
+          'https://res.cloudinary.com/ldwnaslc/image/upload/v1796201750/scenovix/movies/8a085fef-3b07-4320-9f64-11e512105ded.jpg',
+        bannerUrl:
+          'https://res.cloudinary.com/ldwnaslc/image/upload/c_fill,g_auto,w_1280,h_640,q_auto,f_auto/v1796201750/scenovix/movies/8a085fef-3b07-4320-9f64-11e512105ded.jpg',
+        genreSlugs: ['thriller', 'action'],
+        leadActor: 'Meera Sen',
+        leadCharacter: 'Nadia Roy',
+      },
+      {
+        title: 'Lanterns of the Sky',
+        originalTitle: 'Lanterns of the Sky',
+        slug: 'lanterns-of-the-sky',
+        description: 'An enchanting animated tale of paper lanterns carrying forgotten wishes.',
+        fullSynopsis:
+          'When the starlit lake freezes mid-festival, two siblings row across glowing lantern currents to return a lost sky-spirit home before dawn.',
+        durationMinutes: 104,
+        releaseDate: '2026-12-20',
+        language: 'English',
+        supportedLanguages: ['English', 'Bangla'],
+        subtitleLanguages: ['Bangla', 'English'],
+        productionCountry: 'Japan',
+        ageRating: 'G',
+        ageRatingSystem: 'MPAA',
+        director: 'Sora Takahashi',
+        status: 'COMING_SOON' as const,
+        publishedAt: new Date(),
+        posterUrl:
+          'https://res.cloudinary.com/ldwnaslc/image/upload/v1796201754/scenovix/movies/f4e86834-dcce-4d0f-9f9d-1814d04aeb83.jpg',
+        bannerUrl:
+          'https://res.cloudinary.com/ldwnaslc/image/upload/c_fill,g_auto,w_1280,h_640,q_auto,f_auto/v1796201754/scenovix/movies/f4e86834-dcce-4d0f-9f9d-1814d04aeb83.jpg',
+        genreSlugs: ['animation', 'adventure'],
+        leadActor: 'Hana Sato',
+        leadCharacter: 'Kiki',
+      },
+    ];
+
     await tx
       .insert(movies)
-      .values([
-        {
-          title: 'Orbital Horizon',
-          originalTitle: 'Orbital Horizon',
-          slug: 'orbital-horizon',
-          description: 'An interstellar navigation crew races to stabilize a collapsing gateway.',
-          fullSynopsis:
-            'When an outer-rim wormhole destabilizes, Commander Lin and the Orbital Horizon crew embark on a high-stakes mission to restore the transit corridor before deep-space colonies lose contact.',
-          durationMinutes: 142,
-          releaseDate: '2026-11-01',
-          language: 'English',
-          supportedLanguages: ['English', 'Spanish', 'French'],
-          subtitleLanguages: ['English', 'Spanish', 'Arabic'],
-          productionCountry: 'United States',
-          ageRating: 'PG-13',
-          ageRatingSystem: 'MPAA',
-          director: 'Elena Vance',
-          status: 'NOW_SHOWING',
-          publishedAt: new Date(),
+      .values(
+        movieSpecs.map(
+          ({
+            posterUrl: _p,
+            bannerUrl: _b,
+            genreSlugs: _g,
+            leadActor: _a,
+            leadCharacter: _c,
+            ...movieRow
+          }) => movieRow,
+        ),
+      )
+      .onConflictDoUpdate({
+        target: movies.slug,
+        set: {
+          status: sql`excluded.status`,
+          description: sql`excluded.description`,
+          fullSynopsis: sql`excluded.full_synopsis`,
+          publishedAt: sql`excluded.published_at`,
         },
-        {
-          title: 'The Midnight Projectionist',
-          originalTitle: 'The Midnight Projectionist',
-          slug: 'the-midnight-projectionist',
-          description: 'A restored reel uncovers a forgotten cinematic mystery.',
-          fullSynopsis:
-            'In a historic West End picture palace, archivist Arthur Vance discovers an uncredited 1960s 70mm reel whose missing frames reveal an unsolved disappearance.',
-          durationMinutes: 118,
-          releaseDate: '2026-11-15',
-          language: 'English',
-          supportedLanguages: ['English'],
-          subtitleLanguages: ['English', 'French'],
-          productionCountry: 'United Kingdom',
-          ageRating: 'PG',
-          ageRatingSystem: 'BBFC',
-          director: 'Marcus Sterling',
-          status: 'PUBLISHED',
-          publishedAt: new Date(),
-        },
-      ])
-      .onConflictDoNothing({ target: movies.slug });
+      });
 
     const movieRows = await tx.select().from(movies);
     const movieMap = new Map(movieRows.map((m) => [m.slug, m]));
-    const movie1 = movieMap.get('orbital-horizon')!;
-    const movie2 = movieMap.get('the-midnight-projectionist')!;
 
-    for (const m of [movie1, movie2]) {
-      const existingMedia = await tx
-        .select({ total: count() })
-        .from(movieMedia)
-        .where(eq(movieMedia.movieId, m.id));
-      if ((existingMedia[0]?.total ?? 0) === 0) {
+    for (const spec of movieSpecs) {
+      const m = movieMap.get(spec.slug)!;
+
+      // Replace legacy placeholder media URLs (cdn.scenovix.local) with verified Cloudinary images
+      await tx
+        .delete(movieMedia)
+        .where(
+          and(eq(movieMedia.movieId, m.id), like(movieMedia.url, 'https://cdn.scenovix.local/%')),
+        );
+
+      const existingMedia = await tx.select().from(movieMedia).where(eq(movieMedia.movieId, m.id));
+
+      if (!existingMedia.some((em) => em.mediaType === 'POSTER')) {
         await tx.insert(movieMedia).values({
           movieId: m.id,
           mediaType: 'POSTER',
-          url: `https://cdn.scenovix.local/posters/${m.slug}.jpg`,
+          url: spec.posterUrl,
           altText: `${m.title} official poster`,
           displayOrder: 0,
           isPrimary: true,
+        });
+      }
+
+      if (!existingMedia.some((em) => em.mediaType === 'BANNER')) {
+        await tx.insert(movieMedia).values({
+          movieId: m.id,
+          mediaType: 'BANNER',
+          url: spec.bannerUrl,
+          altText: `${m.title} widescreen banner`,
+          displayOrder: 1,
+          isPrimary: false,
         });
       }
 
@@ -764,33 +964,32 @@ export async function runDevelopmentSeed(): Promise<void> {
       if ((existingCast[0]?.total ?? 0) === 0) {
         await tx.insert(movieCast).values({
           movieId: m.id,
-          personName: m.slug === 'orbital-horizon' ? 'Aria Chen' : 'Julian Cross',
-          characterName: m.slug === 'orbital-horizon' ? 'Commander Lin' : 'Arthur Vance',
+          personName: spec.leadActor,
+          characterName: spec.leadCharacter,
           roleType: 'ACTOR',
           billingOrder: 0,
         });
       }
+
+      const genrePairs = spec.genreSlugs
+        .map((slug) => genreMap.get(slug))
+        .filter((gid): gid is string => Boolean(gid))
+        .map((genreId) => ({ movieId: m.id, genreId }));
+      if (genrePairs.length > 0) {
+        await tx
+          .insert(movieGenres)
+          .values(genrePairs)
+          .onConflictDoNothing({ target: [movieGenres.movieId, movieGenres.genreId] });
+      }
+
+      await tx
+        .insert(movieBranches)
+        .values([
+          { movieId: m.id, branchId: branch01.id, isAvailable: true },
+          { movieId: m.id, branchId: branch02.id, isAvailable: true },
+        ])
+        .onConflictDoNothing({ target: [movieBranches.movieId, movieBranches.branchId] });
     }
-
-    await tx
-      .insert(movieGenres)
-      .values([
-        { movieId: movie1.id, genreId: genreMap.get('sci-fi')! },
-        { movieId: movie1.id, genreId: genreMap.get('action')! },
-        { movieId: movie2.id, genreId: genreMap.get('drama')! },
-        { movieId: movie2.id, genreId: genreMap.get('thriller')! },
-      ])
-      .onConflictDoNothing({ target: [movieGenres.movieId, movieGenres.genreId] });
-
-    await tx
-      .insert(movieBranches)
-      .values([
-        { movieId: movie1.id, branchId: branch01.id, isAvailable: true },
-        { movieId: movie1.id, branchId: branch02.id, isAvailable: true },
-        { movieId: movie2.id, branchId: branch01.id, isAvailable: true },
-        { movieId: movie2.id, branchId: branch02.id, isAvailable: true },
-      ])
-      .onConflictDoNothing({ target: [movieBranches.movieId, movieBranches.branchId] });
 
     // 7. Seed Cinemas, Screens, Dynamic Layouts, and Computed Capacities
     async function ensureCinemaAndScreen(params: {
@@ -1100,127 +1299,272 @@ export async function runDevelopmentSeed(): Promise<void> {
       ],
     });
 
-    // 8. Seed Ticket Pricing Rules
-    const existingPricing = await tx.select({ total: count() }).from(ticketPricingRules);
-    if ((existingPricing[0]?.total ?? 0) === 0) {
+    // 8. Seed & normalize Ticket Pricing Rules (Whole-Taka BDT)
+    const existingPricing = await tx.select().from(ticketPricingRules);
+    if (existingPricing.length === 0) {
       await tx.insert(ticketPricingRules).values([
         {
           name: 'Branch 01 Standard Base',
           branchId: branch01.id,
           seatCategoryId: standardCatId,
-          basePrice: '14.00',
-          currency: branch01.currency,
+          basePrice: '400.00',
+          currency: 'BDT',
           priority: 10,
         },
         {
           name: 'Branch 01 Premium Base',
           branchId: branch01.id,
           seatCategoryId: premiumCatId,
-          basePrice: '18.50',
-          currency: branch01.currency,
+          basePrice: '500.00',
+          currency: 'BDT',
           priority: 10,
         },
         {
           name: 'Branch 02 Standard Base',
           branchId: branch02.id,
           seatCategoryId: standardCatId,
-          basePrice: '12.00',
-          currency: branch02.currency,
+          basePrice: '400.00',
+          currency: 'BDT',
           priority: 10,
         },
         {
           name: 'Branch 02 VIP Balcony Base',
           branchId: branch02.id,
           seatCategoryId: vipCatId,
-          basePrice: '22.00',
-          currency: branch02.currency,
+          basePrice: '700.00',
+          currency: 'BDT',
           priority: 10,
         },
       ]);
-    }
-
-    // 9. Seed Example Showtimes & Initial Showtime Seat Inventory (only if no showtimes exist yet)
-    const existingShowtimes = await tx.select({ total: count() }).from(showtimes);
-    if ((existingShowtimes[0]?.total ?? 0) === 0) {
-      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
-      tomorrow.setUTCHours(14, 0, 0, 0);
-
-      const st1Start = new Date(tomorrow);
-      const st1End = new Date(st1Start.getTime() + movie1.durationMinutes * 60_000);
-      const st1Turnaround = new Date(st1End.getTime() + 25 * 60_000);
-
-      const st2Start = new Date(tomorrow.getTime() + 1 * 60 * 60_000);
-      const st2End = new Date(st2Start.getTime() + movie2.durationMinutes * 60_000);
-      const st2Turnaround = new Date(st2End.getTime() + 25 * 60_000);
-
-      const insertedShowtimes = await tx
-        .insert(showtimes)
-        .values([
-          {
-            movieId: movie1.id,
-            branchId: branch01.id,
-            screenId: b1Screen1.screenId,
-            layoutVersionId: b1Screen1.layoutVersionId,
-            startTime: st1Start,
-            endTime: st1End,
-            turnaroundEndsAt: st1Turnaround,
-            turnaroundMinutes: 25,
-            language: 'English',
-            basePrice: '14.00',
-            pricingCurrency: branch01.currency,
-            pricingPresetName: 'Standard Evening Tier',
-            status: 'PUBLISHED',
-            publishedAt: new Date(),
-          },
-          {
-            movieId: movie2.id,
-            branchId: branch02.id,
-            screenId: b2Screen1.screenId,
-            layoutVersionId: b2Screen1.layoutVersionId,
-            startTime: st2Start,
-            endTime: st2End,
-            turnaroundEndsAt: st2Turnaround,
-            turnaroundMinutes: 25,
-            language: 'English',
-            basePrice: '12.00',
-            pricingCurrency: branch02.currency,
-            pricingPresetName: 'Boutique Screening Tier',
-            status: 'PUBLISHED',
-            publishedAt: new Date(),
-          },
-        ])
-        .returning();
-
-      for (const st of insertedShowtimes) {
-        const layoutSeats = await tx
-          .select()
-          .from(seats)
-          .where(and(eq(seats.layoutVersionId, st.layoutVersionId), eq(seats.status, 'ACTIVE')));
-
-        const currency = st.branchId === branch01.id ? branch01.currency : branch02.currency;
-
-        if (layoutSeats.length > 0) {
-          await tx.insert(showtimeSeats).values(
-            layoutSeats.map((seat) => ({
-              showtimeId: st.id,
-              layoutVersionId: st.layoutVersionId,
-              seatId: seat.id,
-              sectionId: seat.sectionId,
-              rowId: seat.rowId,
-              categoryId: seat.categoryId,
-              seatLabelSnapshot: seat.seatLabel,
-              seatNumberSnapshot: seat.seatNumber,
-              xPositionSnapshot: seat.xPosition,
-              yPositionSnapshot: seat.yPosition,
-              isAccessibleSnapshot: seat.isAccessible,
-              status: 'AVAILABLE' as const,
-              price: seat.categoryId === vipCatId ? '22.00' : '14.00',
-              currency,
-            })),
-          );
+    } else {
+      for (const rule of existingPricing) {
+        if (rule.currency !== 'BDT') {
+          const bdtBase =
+            rule.seatCategoryId === vipCatId
+              ? '700.00'
+              : rule.seatCategoryId === premiumCatId
+                ? '500.00'
+                : '400.00';
+          await tx
+            .update(ticketPricingRules)
+            .set({ currency: 'BDT', basePrice: bdtBase })
+            .where(eq(ticketPricingRules.id, rule.id));
         }
       }
     }
+
+    // Upgrade any legacy non-BDT upcoming seeded showtimes & unbooked seats cleanly
+    const legacyShowtimes = await tx
+      .select()
+      .from(showtimes)
+      .where(inArray(showtimes.pricingCurrency, ['USD', 'GBP']));
+
+    for (const st of legacyShowtimes) {
+      await tx
+        .update(showtimes)
+        .set({ pricingCurrency: 'BDT', basePrice: '400.00' })
+        .where(eq(showtimes.id, st.id));
+
+      await tx
+        .update(showtimeSeats)
+        .set({ currency: 'BDT', price: '400.00' })
+        .where(and(eq(showtimeSeats.showtimeId, st.id), eq(showtimeSeats.status, 'AVAILABLE')));
+
+      await tx
+        .update(showtimeSeats)
+        .set({ price: '500.00' })
+        .where(
+          and(
+            eq(showtimeSeats.showtimeId, st.id),
+            eq(showtimeSeats.status, 'AVAILABLE'),
+            eq(showtimeSeats.categoryId, premiumCatId),
+          ),
+        );
+
+      await tx
+        .update(showtimeSeats)
+        .set({ price: '700.00' })
+        .where(
+          and(
+            eq(showtimeSeats.showtimeId, st.id),
+            eq(showtimeSeats.status, 'AVAILABLE'),
+            eq(showtimeSeats.categoryId, vipCatId),
+          ),
+        );
+    }
+
+    // 9. Ensure every NOW_SHOWING movie has upcoming PUBLISHED showtimes in BDT
+    const now = new Date();
+    const upcomingShowtimes = await tx.select().from(showtimes).where(gt(showtimes.startTime, now));
+
+    const showtimePlans = [
+      {
+        slug: 'orbital-horizon',
+        branchId: branch01.id,
+        screen: b1Screen1,
+        dayOffset: 1,
+        utcHour: 9,
+        basePrice: '400.00',
+        preset: 'Bashundhara Matinee IMAX',
+      },
+      {
+        slug: 'the-midnight-projectionist',
+        branchId: branch02.id,
+        screen: b2Screen1,
+        dayOffset: 1,
+        utcHour: 9,
+        basePrice: '400.00',
+        preset: 'Banani Dolby Matinee',
+      },
+      {
+        slug: 'dhaka-express',
+        branchId: branch01.id,
+        screen: b1Screen1,
+        dayOffset: 1,
+        utcHour: 13,
+        basePrice: '450.00',
+        preset: 'Bashundhara Prime Evening',
+      },
+      {
+        slug: 'monsoon-kingdom',
+        branchId: branch02.id,
+        screen: b2Screen1,
+        dayOffset: 1,
+        utcHour: 13,
+        basePrice: '450.00',
+        preset: 'Banani Dolby Prime Evening',
+      },
+      {
+        slug: 'velvet-vault',
+        branchId: branch01.id,
+        screen: b1Screen1,
+        dayOffset: 2,
+        utcHour: 11,
+        basePrice: '500.00',
+        preset: 'Bashundhara Weekend Gold',
+      },
+      {
+        slug: 'dhaka-express',
+        branchId: branch02.id,
+        screen: b2Screen1,
+        dayOffset: 2,
+        utcHour: 11,
+        basePrice: '450.00',
+        preset: 'Banani Evening Thriller',
+      },
+    ];
+
+    const screenSeatsCache = new Map<string, (typeof seats.$inferSelect)[]>();
+    const newlyInsertedShowtimes: (typeof showtimes.$inferSelect)[] = [];
+
+    for (const plan of showtimePlans) {
+      const m = movieMap.get(plan.slug);
+      if (!m) continue;
+
+      const alreadyScheduled = upcomingShowtimes.some(
+        (st) => st.movieId === m.id && st.branchId === plan.branchId,
+      );
+      if (alreadyScheduled) continue;
+
+      const slotStart = new Date(now.getTime() + plan.dayOffset * 24 * 60 * 60 * 1000);
+      slotStart.setUTCHours(plan.utcHour, 0, 0, 0);
+
+      // Shift by 3h steps if another showtime already occupies that window on the same screen
+      while (
+        upcomingShowtimes.some(
+          (st) =>
+            st.screenId === plan.screen.screenId &&
+            slotStart < st.turnaroundEndsAt &&
+            new Date(slotStart.getTime() + (m.durationMinutes + 25) * 60_000) > st.startTime,
+        )
+      ) {
+        slotStart.setTime(slotStart.getTime() + 4 * 60 * 60_000);
+      }
+
+      const slotEnd = new Date(slotStart.getTime() + m.durationMinutes * 60_000);
+      const slotTurnaround = new Date(slotEnd.getTime() + 25 * 60_000);
+
+      const [created] = await tx
+        .insert(showtimes)
+        .values({
+          movieId: m.id,
+          branchId: plan.branchId,
+          screenId: plan.screen.screenId,
+          layoutVersionId: plan.screen.layoutVersionId,
+          startTime: slotStart,
+          endTime: slotEnd,
+          turnaroundEndsAt: slotTurnaround,
+          turnaroundMinutes: 25,
+          language: m.language,
+          basePrice: plan.basePrice,
+          pricingCurrency: 'BDT',
+          pricingPresetName: plan.preset,
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
+        })
+        .returning();
+
+      if (created) {
+        upcomingShowtimes.push(created);
+        newlyInsertedShowtimes.push(created);
+      }
+    }
+
+    for (const st of newlyInsertedShowtimes) {
+      let layoutSeats = screenSeatsCache.get(st.layoutVersionId);
+      if (!layoutSeats) {
+        layoutSeats = await tx
+          .select()
+          .from(seats)
+          .where(and(eq(seats.layoutVersionId, st.layoutVersionId), eq(seats.status, 'ACTIVE')));
+        screenSeatsCache.set(st.layoutVersionId, layoutSeats);
+      }
+
+      const stdPrice = st.basePrice ?? '400.00';
+      const premPrice = `${Math.round(Number(stdPrice) + 100)}.00`;
+      const vipPrice = `${Math.round(Number(stdPrice) + 300)}.00`;
+
+      if (layoutSeats.length > 0) {
+        await tx.insert(showtimeSeats).values(
+          layoutSeats.map((seat) => ({
+            showtimeId: st.id,
+            layoutVersionId: st.layoutVersionId,
+            seatId: seat.id,
+            sectionId: seat.sectionId,
+            rowId: seat.rowId,
+            categoryId: seat.categoryId,
+            seatLabelSnapshot: seat.seatLabel,
+            seatNumberSnapshot: seat.seatNumber,
+            xPositionSnapshot: seat.xPosition,
+            yPositionSnapshot: seat.yPosition,
+            isAccessibleSnapshot: seat.isAccessible,
+            status: 'AVAILABLE' as const,
+            price:
+              seat.categoryId === vipCatId
+                ? vipPrice
+                : seat.categoryId === premiumCatId
+                  ? premPrice
+                  : stdPrice,
+            currency: 'BDT',
+          })),
+        );
+      }
+    }
+
+    // 10. Ensure platform default currency setting is BDT
+    await tx
+      .insert(systemSettings)
+      .values({
+        key: 'default_currency',
+        value: 'BDT',
+        valueType: 'string',
+        description: 'Default platform currency (Bangladeshi Taka BDT)',
+        isPublic: true,
+      })
+      .onConflictDoUpdate({
+        target: systemSettings.key,
+        set: { value: sql`excluded.value`, valueType: 'string', isPublic: true },
+      });
   });
 }
 

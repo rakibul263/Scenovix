@@ -63,6 +63,11 @@ describe('Phase 6 Movies, Catalogue, Branch Availability & Showtime Scheduling (
     process.env.JWT_ACCESS_SECRET = 'phase6-e2e-access-secret-minimum-32-chars';
     process.env.JWT_REFRESH_SECRET = 'phase6-e2e-refresh-secret-minimum-32-chars';
     process.env.CORS_ORIGIN = 'http://localhost:3000';
+    // Media upload tests must use local managed storage regardless of developer
+    // .env Cloudinary credentials (empty values are treated as unset).
+    process.env.CLOUDINARY_CLOUD_NAME = '';
+    process.env.CLOUDINARY_API_KEY = '';
+    process.env.CLOUDINARY_API_SECRET = '';
 
     pgTest = await createPgliteTestInstance();
     db = pgTest.db;

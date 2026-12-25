@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney } from '@scenovix/shared';
 import { ArrowLeft, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -72,7 +73,7 @@ export default function PosBookingLookupDetailPage() {
           Seats: <span className="font-semibold text-white">{booking.seatLabels.join(', ')}</span> ·
           Total:{' '}
           <span className="font-semibold text-white">
-            {booking.currency} {booking.totalAmount}
+            {formatMoney(booking.totalAmount, booking.currency)}
           </span>
         </p>
       </div>

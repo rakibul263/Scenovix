@@ -70,3 +70,32 @@ export function computePercentageMinorUnits(
 export function decimalAmountsEqual(a: string | number, b: string | number): boolean {
   return parseDecimalToMinorUnits(a) === parseDecimalToMinorUnits(b);
 }
+
+/**
+ * Formats any monetary value into clean integer Bangladesh Taka (`৳350`, `৳1,250`)
+ * with zero floating-point / `.00` fractional digits for UI presentation.
+ */
+export function toWholeTakaNumber(value: string | number | bigint | null | undefined): number {
+  if (value === null || value === undefined || value === '') {
+    return 0;
+  }
+  if (typeof value === 'bigint') {
+    const abs = value < 0n ? -value : value;
+    const rounded = Number((abs + 50n) / 100n);
+    return value < 0n ? -rounded : rounded;
+  }
+  const num = typeof value === 'number' ? value : Number(String(value).trim());
+  if (!Number.isFinite(num)) {
+    return 0;
+  }
+  return Math.round(num);
+}
+
+export function formatMoney(
+  value: string | number | bigint | null | undefined,
+  _currency?: string | null,
+): string {
+  const whole = toWholeTakaNumber(value);
+  const absFormatted = Math.abs(whole).toLocaleString('en-US');
+  return whole < 0 ? `-৳${absFormatted}` : `৳${absFormatted}`;
+}

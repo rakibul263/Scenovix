@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney } from '@scenovix/shared';
 import { Film, Search, Ticket } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -88,7 +89,7 @@ export default function PosShowtimesPage() {
 
               <div className="mt-4 flex items-center justify-between border-t border-zinc-800 pt-3">
                 <span className="text-xs text-zinc-400 tabular-nums">
-                  Base {st.pricingCurrency} {st.basePrice}
+                  Base {formatMoney(st.basePrice, st.pricingCurrency)}
                 </span>
                 <Button asChild size="sm" className="gap-1.5">
                   <Link href={`/pos/sales/new?showtimeId=${st.id}`}>

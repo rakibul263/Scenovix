@@ -218,7 +218,7 @@ export class SeatHoldService {
     const catMap = new Map(catRows.map((c) => [c.id, c]));
 
     let totalCents = 0;
-    let currency = 'USD';
+    let currency = 'BDT';
 
     const items = holds.map((h) => {
       const inv = invMap.get(h.seatId);

@@ -348,6 +348,29 @@ export function useUpdateEmployeeRoles(employeeId: string) {
   });
 }
 
+export function useResetEmployeePassword(employeeId: string) {
+  const { accessToken } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: { newPassword: string; reason?: string; revokeSessions?: boolean }) =>
+      apiRequest<{ employeeId: string; passwordUpdatedAt: string; sessionsRevoked: boolean }>(
+        `/admin/employees/${employeeId}/password`,
+        {
+          method: 'PATCH',
+          accessToken,
+          body: payload,
+        },
+      ),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: adminQueryKeys.employee(employeeId) }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] }),
+      ]);
+    },
+  });
+}
+
 export function useAdminRoles() {
   const { accessToken } = useAuth();
   return useQuery({

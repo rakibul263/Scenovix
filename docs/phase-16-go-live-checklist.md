@@ -14,12 +14,12 @@
 
 ---
 
-## 2. Payment Gateway Production Activation Checklist (`SSLCOMMERZ`)
+## 2. Payment Gateway Production Activation Checklist (`Stripe`)
 
-- [ ] Merchant account approved for live commercial transactions by SSLCOMMERZ.
-- [ ] Production `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD` stored solely in Production Environment secrets (`SSLCOMMERZ_SANDBOX=false`, `PAYMENT_PROVIDER=sslcommerz`).
-- [ ] Approved callback, IPN webhook (`https://api.example.com/api/v1/payments/webhooks/sslcommerz`), success/fail/cancel URLs registered cleanly in Merchant Portal.
-- [ ] Verify webhook signature (`verify_sign` + `verify_key` + `md5(store_passwd)`), Order Validation API amount & currency checks, duplicate webhook deduplication, and refund/revocation behavior in Staging Sandbox (`SSLCOMMERZ_SANDBOX=true`) prior to flipping live.
+- [ ] Stripe account verified and approved for live commercial processing.
+- [ ] Production `STRIPE_SECRET_KEY` (`sk_live_...`) and `STRIPE_WEBHOOK_SECRET` (`whsec_...`) stored solely in Production Environment secrets (`PAYMENT_PROVIDER=stripe`).
+- [ ] Webhook endpoint (`https://api.example.com/api/v1/payments/webhooks/stripe`) registered in Stripe Dashboard (`checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`).
+- [ ] Verify webhook signature (`Stripe-Signature` HMAC-SHA256 over raw body), Checkout Session retrieval (`GET /v1/checkout/sessions/:id`) amount & currency checks, duplicate webhook deduplication, and refund/revocation behavior in Staging Test Mode (`sk_test_...`) prior to flipping live.
 - [ ] Obtain **explicit user sign-off** before enabling live real-money payment processing.
 
 ---

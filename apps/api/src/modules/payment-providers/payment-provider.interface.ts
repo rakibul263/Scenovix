@@ -36,6 +36,7 @@ export interface ProviderInitiatePaymentResult {
 
 export interface ProviderVerifyPaymentInput {
   providerReference: string;
+  gatewaySessionKey?: string | null;
   valId?: string;
   expectedAmount: string;
   expectedCurrency: string;
@@ -98,6 +99,7 @@ export interface PaymentGatewayAdapter {
   verifyWebhookSignature(
     payload: Record<string, unknown>,
     headers: Record<string, string | string[] | undefined>,
+    rawBody?: Buffer | string,
   ): ProviderWebhookCheckResult;
   parseWebhookEvent(payload: Record<string, unknown>): ProviderParsedWebhookEvent;
   initiateRefund(input: ProviderRefundInput): Promise<ProviderRefundResult>;

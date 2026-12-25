@@ -9,9 +9,10 @@ export interface PaymentConfiguration {
   activeProvider: PaymentProviderCode;
   pendingBookingTtlSeconds: number;
   frontendAppUrl: string;
-  sslcommerz: {
-    storeId: string;
-    storePassword: string;
+  stripe: {
+    secretKey: string;
+    publishableKey: string;
+    webhookSecret: string;
     sandbox: boolean;
     configured: boolean;
   };
@@ -28,13 +29,14 @@ export const paymentConfig = registerAs('payment', (): PaymentConfiguration => {
   let activeProvider: PaymentProviderCode =
     nodeEnv === AppEnvironment.Production ? 'none' : 'sandbox_test';
 
-  if (rawProvider === 'sslcommerz' || rawProvider === 'sandbox_test' || rawProvider === 'none') {
+  if (rawProvider === 'stripe' || rawProvider === 'sandbox_test' || rawProvider === 'none') {
     activeProvider = rawProvider;
   }
 
-  const sslStoreId = process.env.SSLCOMMERZ_STORE_ID?.trim() ?? '';
-  const sslStorePassword = process.env.SSLCOMMERZ_STORE_PASSWORD?.trim() ?? '';
-  const sslConfigured = Boolean(sslStoreId && sslStorePassword);
+  const stripeSecretKey = process.env.STRIPE_SECRET_KEY?.trim() ?? '';
+  const stripePublishableKey = process.env.STRIPE_PUBLISHABLE_KEY?.trim() ?? '';
+  const stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim() ?? '';
+  const stripeConfigured = Boolean(stripeSecretKey);
 
   const rawTtl = Number(process.env.BOOKING_PENDING_TTL_SECONDS ?? 900);
   const pendingBookingTtlSeconds =
@@ -47,11 +49,12 @@ export const paymentConfig = registerAs('payment', (): PaymentConfiguration => {
       /\/+$/,
       '',
     ),
-    sslcommerz: {
-      storeId: sslStoreId,
-      storePassword: sslStorePassword,
-      sandbox: process.env.SSLCOMMERZ_SANDBOX?.trim().toLowerCase() !== 'false',
-      configured: sslConfigured,
+    stripe: {
+      secretKey: stripeSecretKey,
+      publishableKey: stripePublishableKey,
+      webhookSecret: stripeWebhookSecret,
+      sandbox: !stripeSecretKey.startsWith('sk_live_') && !stripeSecretKey.startsWith('rk_live_'),
+      configured: stripeConfigured,
     },
     sandboxTest: {
       enabled: nodeEnv !== AppEnvironment.Production && activeProvider === 'sandbox_test',

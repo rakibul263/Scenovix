@@ -9,8 +9,8 @@
 ## 1. Environment Separation Rules
 
 - **Development**: `NODE_ENV=development`, local `.env` (gitignored), `PAYMENT_PROVIDER=sandbox_test` allowed, development seed permitted.
-- **Staging**: `NODE_ENV=production`, isolated Neon `staging` branch, dedicated staging secrets, `PAYMENT_PROVIDER=sslcommerz` with `SSLCOMMERZ_SANDBOX=true`, `SEED_DEV_PASSWORD` omitted/never run.
-- **Production**: `NODE_ENV=production`, isolated Neon `production` database/branch (rotated credentials), dedicated cryptographic keys, `PAYMENT_PROVIDER=sslcommerz` with `SSLCOMMERZ_SANDBOX=false`, `AUTH_COOKIE_SECURE=true`, explicit HTTPS `CORS_ORIGIN`.
+- **Staging**: `NODE_ENV=production`, isolated Neon `staging` branch, dedicated staging secrets, `PAYMENT_PROVIDER=stripe` with Stripe Test keys (`sk_test_...`, `whsec_...`), `SEED_DEV_PASSWORD` omitted/never run.
+- **Production**: `NODE_ENV=production`, isolated Neon `production` database/branch (rotated credentials), dedicated cryptographic keys, `PAYMENT_PROVIDER=stripe` with Stripe Live keys (`sk_live_...`, `whsec_...`), `AUTH_COOKIE_SECURE=true`, explicit HTTPS `CORS_ORIGIN`.
 - Startup validation in `apps/api/src/config/env.validation.ts` fails immediately on boot if required production variables are missing or insecure (`sandbox_test` in prod, `*` in `CORS_ORIGIN`, short secrets `<32` chars).
 
 ---
@@ -37,11 +37,11 @@
 | `AUTH_COOKIE_SECURE`                                                                 |    **Yes (`true`)**    | Must be `true` in HTTPS staging/production so refresh cookies are encrypted in transit.                                                    |
 | `TICKET_QR_HMAC_SECRET`                                                              |        **Yes**         | Independent 32+ char secret for HMAC-SHA256 QR token digests. Never share with `JWT_ACCESS_SECRET`.                                        |
 | `TICKET_QR_ENCRYPTION_SECRET`                                                        |        **Yes**         | Independent 32+ char secret for AES-256-GCM encrypted QR credentials.                                                                      |
-| `PAYMENT_PROVIDER`                                                                   |        **Yes**         | `sslcommerz` (or `none`). `sandbox_test` throws startup error in `NODE_ENV=production`.                                                    |
+| `PAYMENT_PROVIDER`                                                                   |        **Yes**         | `stripe` (or `none`). `sandbox_test` throws startup error in `NODE_ENV=production`.                                                        |
 | `BOOKING_PENDING_TTL_SECONDS`                                                        |   No (default `900`)   | Pending checkout TTL (`60`–`3600`).                                                                                                        |
-| `SSLCOMMERZ_STORE_ID`                                                                |    If `sslcommerz`     | Merchant Store ID from approved SSLCOMMERZ account. Required on boot when `PAYMENT_PROVIDER=sslcommerz`.                                   |
-| `SSLCOMMERZ_STORE_PASSWORD`                                                          |    If `sslcommerz`     | Merchant Store Password. Stored only in secrets manager.                                                                                   |
-| `SSLCOMMERZ_SANDBOX`                                                                 |        **Yes**         | `true` for Staging Sandbox, `false` for Production Live.                                                                                   |
+| `STRIPE_SECRET_KEY`                                                                  |      If `stripe`       | Stripe Secret Key (`sk_test_...` for Staging, `sk_live_...` for Production). Required on boot when `PAYMENT_PROVIDER=stripe`.              |
+| `STRIPE_PUBLISHABLE_KEY`                                                             |        Optional        | Optional Stripe Publishable Key (`pk_test_...` or `pk_live_...`).                                                                          |
+| `STRIPE_WEBHOOK_SECRET`                                                              |      If `stripe`       | Stripe Webhook Signing Secret (`whsec_...`) for verifying `Stripe-Signature` on incoming events. Required when `PAYMENT_PROVIDER=stripe`.  |
 | `MEDIA_UPLOAD_DIR`                                                                   | **Yes (until S3/R2)**  | Persistent mounted directory (e.g., `/var/lib/scenovix/media`). Avoid ephemeral temp dir in production.                                    |
 | `ENABLE_BACKGROUND_WORKERS`                                                          |  No (default `true`)   | Set `false` on HTTP-only replicas if isolating workers to a dedicated worker container.                                                    |
 | `HOLD_EXPIRATION_POLL_MS` / `BOOKING_EXPIRATION_POLL_MS` / `REALTIME_OUTBOX_POLL_MS` |           No           | Optional tuning overrides (floor enforced: 2000ms / 5000ms / 500ms).                                                                       |
@@ -58,4 +58,4 @@
 | `NEXT_PUBLIC_APP_URL`  | Public | `https://example.com`              |
 | `NEXT_PUBLIC_API_URL`  | Public | `https://api.example.com/api/v1`   |
 
-> **Verification Guarantee:** Zero private credentials (`DATABASE_URL`, `JWT_*`, `TICKET_QR_*`, `SSLCOMMERZ_STORE_PASSWORD`, `SMTP_PASSWORD`) are prefixed with `NEXT_PUBLIC_` or bundled into browser JS.
+> **Verification Guarantee:** Zero private credentials (`DATABASE_URL`, `JWT_*`, `TICKET_QR_*`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SMTP_PASSWORD`) are prefixed with `NEXT_PUBLIC_` or bundled into browser JS.

@@ -41,7 +41,7 @@ export const createBranchSchema = z.object({
   latitude: z.string().trim().optional().or(z.literal('')),
   longitude: z.string().trim().optional().or(z.literal('')),
   timezone: z.string().trim().min(2, 'Timezone is required').max(64),
-  currency: z.string().trim().length(3, 'Currency must be a 3-letter ISO code').default('USD'),
+  currency: z.string().trim().length(3, 'Currency must be a 3-letter ISO code').default('BDT'),
   openingTime: z
     .string()
     .trim()
@@ -92,6 +92,18 @@ export const updateEmployeeSchema = z.object({
   jobTitle: optionalTrimmedString(100),
 });
 
+export const resetEmployeePasswordSchema = z
+  .object({
+    newPassword: passwordPolicySchema,
+    confirmPassword: z.string(),
+    reason: optionalTrimmedString(500),
+    revokeSessions: z.boolean().default(true),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
 export const acceptEmployeeInvitationSchema = z
   .object({
     token: z.string().trim().min(16, 'Invitation token is invalid').max(256),
@@ -134,6 +146,7 @@ export type CreateBranchInput = z.infer<typeof createBranchSchema>;
 export type UpdateBranchInput = z.infer<typeof updateBranchSchema>;
 export type CreateEmployeeInput = z.infer<typeof createEmployeeSchema>;
 export type UpdateEmployeeInput = z.infer<typeof updateEmployeeSchema>;
+export type ResetEmployeePasswordInput = z.infer<typeof resetEmployeePasswordSchema>;
 export type AcceptEmployeeInvitationInput = z.infer<typeof acceptEmployeeInvitationSchema>;
 export type UpdateSystemSettingsInput = z.infer<typeof updateSystemSettingsSchema>;
 

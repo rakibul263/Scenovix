@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney } from '@scenovix/shared';
 import { ArrowRight, Banknote, Clock, Film, Receipt, Ticket } from 'lucide-react';
 import Link from 'next/link';
 
@@ -56,20 +57,21 @@ export default function PosDashboardPage() {
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
           <p className="text-xs font-medium text-zinc-400">Today Gross Sales</p>
           <p className="mt-2 text-2xl font-bold text-white tabular-nums">
-            {data.branchCurrency} {data.todayGrossSales}
+            {formatMoney(data.todayGrossSales, data.branchCurrency)}
           </p>
           <p className="mt-1 text-xs text-zinc-400">
-            Cash {data.todayCashSales} · Card {data.todayCardSales} · MFS {data.todayMobileSales}
+            Cash {formatMoney(data.todayCashSales)} · Card {formatMoney(data.todayCardSales)} · MFS{' '}
+            {formatMoney(data.todayMobileSales)}
           </p>
         </div>
 
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
           <p className="text-xs font-medium text-zinc-400">Today Net Sales</p>
           <p className="mt-2 text-2xl font-bold text-emerald-300 tabular-nums">
-            {data.branchCurrency} {data.todayNetSales}
+            {formatMoney(data.todayNetSales, data.branchCurrency)}
           </p>
           <p className="mt-1 text-xs text-zinc-400">
-            Refunds: {data.branchCurrency} {data.todayRefundsTotal}
+            Refunds: {formatMoney(data.todayRefundsTotal, data.branchCurrency)}
           </p>
         </div>
 
@@ -91,7 +93,7 @@ export default function PosDashboardPage() {
           {data.activeShift ? (
             <>
               <p className="mt-2 text-2xl font-bold text-sky-300 tabular-nums">
-                {data.activeShift.currency} {data.activeShift.expectedCashInDrawer}
+                {formatMoney(data.activeShift.expectedCashInDrawer, data.activeShift.currency)}
               </p>
               <Link
                 href={`/pos/shifts/${data.activeShift.id}`}
@@ -185,7 +187,7 @@ export default function PosDashboardPage() {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-semibold text-white tabular-nums">
-                      {s.currency} {s.amountPaid}
+                      {formatMoney(s.amountPaid, s.currency)}
                     </span>
                     <Button asChild size="sm" variant="outline" className="h-8 text-xs">
                       <Link href={`/pos/sales/${s.bookingId}`}>Details</Link>

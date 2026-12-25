@@ -5,7 +5,7 @@ import { neonConfig, Pool } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-serverless';
 import { migrate } from 'drizzle-orm/neon-serverless/migrator';
 
-import { resolveDatabaseConfig } from './config';
+import { loadDatabaseEnv, resolveDatabaseConfig } from './config';
 
 const MIGRATION_ADVISORY_LOCK_ID = 839201451;
 
@@ -27,6 +27,7 @@ function resolveMigrationsFolder(): string {
 }
 
 async function runLockedProductionMigrations(): Promise<void> {
+  loadDatabaseEnv();
   const cfg = resolveDatabaseConfig(
     process.env.DATABASE_URL_DIRECT?.trim() || process.env.DATABASE_URL?.trim(),
   );
@@ -53,7 +54,7 @@ async function runLockedProductionMigrations(): Promise<void> {
     const migrationsFolder = resolveMigrationsFolder();
     process.stdout.write(`[scenovix-migrate] Running SQL migrations from ${migrationsFolder}...\n`);
 
-    const db = drizzle({ client: pool });
+    const db = drizzle({ client });
     await migrate(db, { migrationsFolder });
 
     process.stdout.write('[scenovix-migrate] All SQL migrations verified and applied cleanly.\n');

@@ -9,13 +9,13 @@ import {
 import type { PaymentConfiguration } from '../../config/payment.config';
 import type { PaymentGatewayAdapter } from './payment-provider.interface';
 import { SandboxTestPaymentProvider } from './sandbox-test.provider';
-import { SslcommerzPaymentProvider } from './sslcommerz.provider';
+import { StripePaymentProvider } from './stripe.provider';
 
 @Injectable()
 export class PaymentProviderRegistryService {
   constructor(
     private readonly configService: ConfigService,
-    private readonly sslcommerzProvider: SslcommerzPaymentProvider,
+    private readonly stripeProvider: StripePaymentProvider,
     private readonly sandboxProvider: SandboxTestPaymentProvider,
   ) {}
 
@@ -26,8 +26,8 @@ export class PaymentProviderRegistryService {
   getAdapter(code?: string): PaymentGatewayAdapter | null {
     const target = (code?.trim().toLowerCase() ||
       this.getActiveProviderCode()) as PaymentProviderCode;
-    if (target === 'sslcommerz') {
-      return this.sslcommerzProvider;
+    if (target === 'stripe') {
+      return this.stripeProvider;
     }
     if (target === 'sandbox_test') {
       return this.sandboxProvider;

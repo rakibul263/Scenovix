@@ -1,9 +1,10 @@
 'use client';
 
-import type {
-  AdminShowtimeSummaryDto,
-  PaginatedResponse,
-  ShowtimeStatusValue,
+import {
+  type AdminShowtimeSummaryDto,
+  formatMoney,
+  type PaginatedResponse,
+  type ShowtimeStatusValue,
 } from '@scenovix/shared';
 import { CheckCircle2, Edit3, Eye, XCircle } from 'lucide-react';
 import Link from 'next/link';
@@ -247,8 +248,8 @@ export function ShowtimeTable({
                   </TableCell>
                   <TableCell className="text-xs">
                     {st.basePrice ? (
-                      <span className="font-mono font-medium">
-                        {st.pricingCurrency} {st.basePrice}
+                      <span className="font-mono font-medium tabular-nums">
+                        {formatMoney(st.basePrice, st.pricingCurrency)}
                       </span>
                     ) : (
                       <span className="text-muted-foreground">Default rules</span>

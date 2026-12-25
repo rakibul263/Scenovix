@@ -14,6 +14,13 @@ export default function AdminLoginPage() {
       endpointPath="/auth/admin/login"
       identifierLabel="Admin email"
       identifierPlaceholder="superadmin@scenovix.local"
+      devQuickAccounts={[
+        {
+          label: 'Super Admin',
+          identifier: 'superadmin@scenovix.local',
+          password: 'Shuvo@206',
+        },
+      ]}
     />
   );
 }

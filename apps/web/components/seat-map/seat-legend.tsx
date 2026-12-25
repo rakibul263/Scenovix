@@ -1,6 +1,6 @@
 'use client';
 
-import type { CustomerSeatVisualState } from '@scenovix/shared';
+import { type CustomerSeatVisualState, formatMoney } from '@scenovix/shared';
 import { Accessibility, Ban, Check, Clock, Lock } from 'lucide-react';
 
 export function SeatCategoryBadge({
@@ -23,8 +23,8 @@ export function SeatCategoryBadge({
       />
       <span className="font-medium">{name}</span>
       {price ? (
-        <span className="text-muted-foreground font-mono text-[11px]">
-          · {currency ?? ''} {price}
+        <span className="text-muted-foreground font-mono text-[11px] tabular-nums">
+          · {formatMoney(price, currency)}
         </span>
       ) : null}
     </span>

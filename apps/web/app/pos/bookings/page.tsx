@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney } from '@scenovix/shared';
 import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -102,7 +103,7 @@ export default function PosBookingsLookupPage() {
                     </p>
                   </td>
                   <td className="px-4 py-3 font-semibold text-white tabular-nums">
-                    {item.currency} {item.amountPaid}
+                    {formatMoney(item.amountPaid, item.currency)}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney } from '@scenovix/shared';
 import { AlertTriangle, CheckCircle2, Clock, Loader2, XCircle } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
@@ -21,8 +22,8 @@ function SandboxGatewayInner() {
   const bookingReference = searchParams.get('bookingReference') ?? '';
   const paymentId = searchParams.get('paymentId') ?? '';
   const providerReference = searchParams.get('providerReference') ?? '';
-  const amount = searchParams.get('amount') ?? '0.00';
-  const currency = searchParams.get('currency') ?? 'USD';
+  const amount = searchParams.get('amount') ?? '0';
+  const currency = searchParams.get('currency') ?? 'BDT';
   const method = searchParams.get('method') ?? 'CARD';
 
   async function handleOutcome(outcome: 'SUCCESS' | 'FAILED' | 'CANCELLED' | 'PENDING') {
@@ -81,9 +82,7 @@ function SandboxGatewayInner() {
               </div>
               <div className="border-border/70 flex justify-between border-t pt-2 text-base font-bold">
                 <span>Authorized Amount</span>
-                <span className="font-mono">
-                  {currency} {amount}
-                </span>
+                <span className="font-mono">{formatMoney(amount, currency)}</span>
               </div>
             </div>
 

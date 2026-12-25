@@ -167,8 +167,8 @@ export class CreatePosSaleDto extends QuotePosSaleDto {
   @IsUUID()
   terminalId!: string;
 
-  @IsIn(['CASH', 'CARD', 'BKASH', 'NAGAD', 'STRIPE', 'SSLCOMMERZ', 'OTHER'])
-  paymentMethod!: 'CASH' | 'CARD' | 'BKASH' | 'NAGAD' | 'STRIPE' | 'SSLCOMMERZ' | 'OTHER';
+  @IsIn(['CASH', 'CARD', 'BKASH', 'NAGAD', 'STRIPE', 'OTHER'])
+  paymentMethod!: 'CASH' | 'CARD' | 'BKASH' | 'NAGAD' | 'STRIPE' | 'OTHER';
 
   @IsOptional()
   @IsString()
@@ -266,8 +266,8 @@ export class ListPosSalesQueryDto {
     | 'FAILED';
 
   @IsOptional()
-  @IsIn(['CASH', 'CARD', 'BKASH', 'NAGAD', 'STRIPE', 'SSLCOMMERZ', 'OTHER'])
-  paymentMethod?: 'CASH' | 'CARD' | 'BKASH' | 'NAGAD' | 'STRIPE' | 'SSLCOMMERZ' | 'OTHER';
+  @IsIn(['CASH', 'CARD', 'BKASH', 'NAGAD', 'STRIPE', 'OTHER'])
+  paymentMethod?: 'CASH' | 'CARD' | 'BKASH' | 'NAGAD' | 'STRIPE' | 'OTHER';
 
   @IsOptional()
   @IsIn(['ONLINE', 'POS'])

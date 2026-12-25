@@ -100,7 +100,7 @@ export class SandboxTestPaymentProvider implements PaymentGatewayAdapter {
       this.sessions.set(providerReference, {
         providerReference,
         amount: patch.amount ?? '0.00',
-        currency: patch.currency ?? 'USD',
+        currency: patch.currency ?? 'BDT',
         status: patch.status ?? 'PENDING',
         valId: `sbx-val-${providerReference}`,
         bankTransactionId: `sbx-bank-${providerReference}`,

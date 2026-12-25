@@ -1,6 +1,6 @@
 'use client';
 
-import { AuthPortal, RoleCode } from '@scenovix/shared';
+import { AuthPortal, formatMoney, RoleCode } from '@scenovix/shared';
 import {
   AlertCircle,
   ArrowRight,
@@ -137,7 +137,7 @@ function PaymentSuccessContent() {
             <div className="border-border/80 bg-background/40 flex items-center justify-between rounded-xl border px-4 py-3 text-sm">
               <span className="text-muted-foreground">Verified Amount Paid</span>
               <span className="font-mono text-base font-bold">
-                {booking.currency} {booking.totalAmount}
+                {formatMoney(booking.totalAmount, booking.currency)}
               </span>
             </div>
 

@@ -1,6 +1,12 @@
 'use client';
 
-import { AuthPortal, EMPLOYEE_ROLE_CODES, PermissionCode, RoleCode } from '@scenovix/shared';
+import {
+  AuthPortal,
+  EMPLOYEE_ROLE_CODES,
+  formatMoney,
+  PermissionCode,
+  RoleCode,
+} from '@scenovix/shared';
 import {
   BarChart3,
   BookOpenCheck,
@@ -45,84 +51,84 @@ interface PosNavItem {
 
 const POS_NAV_ITEMS: PosNavItem[] = [
   {
-    label: 'Dashboard',
+    label: 'Overview',
     href: '/pos/dashboard',
     matchPrefixes: ['/pos/dashboard'],
     requiredPermission: PermissionCode.PosDashboardView,
     icon: <LayoutDashboard className="h-4 w-4" />,
   },
   {
-    label: 'New Sale',
+    label: 'Sell Tickets',
     href: '/pos/sales/new',
     matchPrefixes: ['/pos/sales/new'],
     requiredPermission: PermissionCode.PosSalesCreate,
     icon: <Ticket className="h-4 w-4" />,
   },
   {
-    label: 'Showtimes',
+    label: 'Today Shows',
     href: '/pos/showtimes',
     matchPrefixes: ['/pos/showtimes'],
     requiredPermission: PermissionCode.SeatingView,
     icon: <Film className="h-4 w-4" />,
   },
   {
-    label: 'Counter Sales',
+    label: 'Ticket Sales',
     href: '/pos/sales',
     matchPrefixes: ['/pos/sales'],
     requiredPermission: PermissionCode.PosSalesView,
     icon: <Receipt className="h-4 w-4" />,
   },
   {
-    label: 'Bookings',
+    label: 'All Bookings',
     href: '/pos/bookings',
     matchPrefixes: ['/pos/bookings'],
     requiredPermission: PermissionCode.PosSalesView,
     icon: <BookOpenCheck className="h-4 w-4" />,
   },
   {
-    label: 'QR Scanner',
+    label: 'Scan Ticket QR',
     href: '/pos/scanner',
     matchPrefixes: ['/pos/scanner'],
     requiredPermission: PermissionCode.TicketScan,
     icon: <ScanLine className="h-4 w-4" />,
   },
   {
-    label: 'Cashier Shifts',
+    label: 'My Shifts',
     href: '/pos/shifts',
     matchPrefixes: ['/pos/shifts'],
     requiredPermission: PermissionCode.PosShiftsView,
     icon: <Clock className="h-4 w-4" />,
   },
   {
-    label: 'Reconciliation',
+    label: 'Cash Close',
     href: '/pos/reconciliation',
     matchPrefixes: ['/pos/reconciliation'],
     requiredPermission: PermissionCode.PosShiftsReconcile,
     icon: <Scale className="h-4 w-4" />,
   },
   {
-    label: 'Receipts',
+    label: 'Print Receipts',
     href: '/pos/receipts',
     matchPrefixes: ['/pos/receipts'],
     requiredPermission: PermissionCode.PosSalesView,
     icon: <Printer className="h-4 w-4" />,
   },
   {
-    label: 'Reports',
+    label: 'Daily Summary',
     href: '/pos/reports',
     matchPrefixes: ['/pos/reports'],
     requiredPermission: PermissionCode.PosReportsView,
     icon: <BarChart3 className="h-4 w-4" />,
   },
   {
-    label: 'Branch Analytics',
+    label: 'Sales Charts',
     href: '/pos/analytics',
     matchPrefixes: ['/pos/analytics'],
     requiredPermission: PermissionCode.AnalyticsViewBranch,
     icon: <BarChart3 className="h-4 w-4" />,
   },
   {
-    label: 'Terminals',
+    label: 'Counters',
     href: '/pos/terminal',
     matchPrefixes: ['/pos/terminal'],
     requiredPermission: PermissionCode.PosTerminalsView,
@@ -135,7 +141,7 @@ const POS_NAV_ITEMS: PosNavItem[] = [
     icon: <Settings className="h-4 w-4" />,
   },
   {
-    label: 'Profile',
+    label: 'My Profile',
     href: '/pos/profile',
     matchPrefixes: ['/pos/profile'],
     icon: <UserCircle2 className="h-4 w-4" />,
@@ -312,9 +318,9 @@ export function PosShell({ children }: { children: ReactNode }) {
                   )}
                   {activeShift ? (
                     <Link href={`/pos/shifts/${activeShift.id}`}>
-                      <Badge className="border-emerald-500/30 bg-emerald-500/15 text-emerald-200">
+                      <Badge className="border-emerald-500/30 bg-emerald-500/15 text-emerald-200 tabular-nums">
                         Shift Open · {activeShift.terminalCode ?? 'POS'} · Drawer{' '}
-                        {activeShift.currency} {activeShift.expectedCashInDrawer}
+                        {formatMoney(activeShift.expectedCashInDrawer, activeShift.currency)}
                       </Badge>
                     </Link>
                   ) : (

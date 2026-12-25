@@ -21,14 +21,14 @@ const INITIAL_SETTINGS_FORM: UpdateSystemSettingsInput = {
     platformName: 'Scenovix',
     platformLogoUrl: '',
     defaultTimezone: 'Asia/Dhaka',
-    defaultCurrency: 'USD',
+    defaultCurrency: 'BDT',
     defaultLanguage: 'en',
   },
   regional: {
     country: 'Bangladesh',
     dateFormat: 'YYYY-MM-DD',
     timeFormat: '24h',
-    currencyDisplayFormat: '$0,0.00',
+    currencyDisplayFormat: '৳0,0',
   },
   platform: {
     maintenanceMode: false,

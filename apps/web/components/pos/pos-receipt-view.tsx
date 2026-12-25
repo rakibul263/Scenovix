@@ -1,6 +1,11 @@
 'use client';
 
-import { PermissionCode, type PosReceiptDto, type ReceiptPaperWidth } from '@scenovix/shared';
+import {
+  formatMoney,
+  PermissionCode,
+  type PosReceiptDto,
+  type ReceiptPaperWidth,
+} from '@scenovix/shared';
 import { Printer, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 
@@ -234,9 +239,7 @@ export function PosReceiptView({ receipt }: { receipt: PosReceiptDto }) {
               <span>
                 Seat {s.seatLabel} ({s.categoryName})
               </span>
-              <span>
-                {receipt.currency} {s.finalPrice}
-              </span>
+              <span>{formatMoney(s.finalPrice, receipt.currency)}</span>
             </div>
           ))}
         </div>
@@ -244,35 +247,25 @@ export function PosReceiptView({ receipt }: { receipt: PosReceiptDto }) {
         <div className="space-y-1 border-b border-dashed border-zinc-400 py-3 tabular-nums">
           <div className="flex justify-between">
             <span>Subtotal</span>
-            <span>
-              {receipt.currency} {receipt.subtotal}
-            </span>
+            <span>{formatMoney(receipt.subtotal, receipt.currency)}</span>
           </div>
           {Number(receipt.discountAmount) > 0 && (
             <div className="flex justify-between">
               <span>Discount</span>
-              <span>
-                -{receipt.currency} {receipt.discountAmount}
-              </span>
+              <span>-{formatMoney(receipt.discountAmount, receipt.currency)}</span>
             </div>
           )}
           <div className="flex justify-between">
             <span>Service Fee</span>
-            <span>
-              {receipt.currency} {receipt.serviceFeeAmount}
-            </span>
+            <span>{formatMoney(receipt.serviceFeeAmount, receipt.currency)}</span>
           </div>
           <div className="flex justify-between">
             <span>Tax</span>
-            <span>
-              {receipt.currency} {receipt.taxAmount}
-            </span>
+            <span>{formatMoney(receipt.taxAmount, receipt.currency)}</span>
           </div>
           <div className="flex justify-between border-t border-zinc-300 pt-1 text-sm font-bold">
             <span>TOTAL</span>
-            <span>
-              {receipt.currency} {receipt.totalAmount}
-            </span>
+            <span>{formatMoney(receipt.totalAmount, receipt.currency)}</span>
           </div>
         </div>
 
@@ -288,17 +281,13 @@ export function PosReceiptView({ receipt }: { receipt: PosReceiptDto }) {
           {receipt.amountTendered && (
             <div className="flex justify-between">
               <span>Amount Tendered</span>
-              <span>
-                {receipt.currency} {receipt.amountTendered}
-              </span>
+              <span>{formatMoney(receipt.amountTendered, receipt.currency)}</span>
             </div>
           )}
           {receipt.changeGiven && (
             <div className="flex justify-between font-semibold">
               <span>Change Given</span>
-              <span>
-                {receipt.currency} {receipt.changeGiven}
-              </span>
+              <span>{formatMoney(receipt.changeGiven, receipt.currency)}</span>
             </div>
           )}
         </div>

@@ -15,7 +15,7 @@ export const createBookingFromHoldSchema = z.object({
 export const quoteBookingPriceSchema = createBookingFromHoldSchema;
 
 export const initiatePaymentSchema = z.object({
-  paymentMethod: z.enum(['CASH', 'CARD', 'BKASH', 'NAGAD', 'STRIPE', 'SSLCOMMERZ', 'OTHER']),
+  paymentMethod: z.enum(['CASH', 'CARD', 'BKASH', 'NAGAD', 'STRIPE', 'OTHER']),
   customerOrigin: z.string().url().optional(),
 });
 

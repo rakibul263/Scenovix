@@ -13,6 +13,13 @@ export default function CustomerLoginPage() {
       description="Sign in to book seats and view your tickets."
       endpointPath="/auth/customer/login"
       showCustomerLinks
+      devQuickAccounts={[
+        {
+          label: 'Demo Customer (Ayan Rahman)',
+          identifier: 'customer@scenovix.local',
+          password: 'Shuvo@206',
+        },
+      ]}
     />
   );
 }

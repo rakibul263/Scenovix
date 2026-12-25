@@ -1,6 +1,10 @@
 'use client';
 
-import type { CustomerSeatVisualState, ShowtimeInventorySeatDto } from '@scenovix/shared';
+import {
+  type CustomerSeatVisualState,
+  formatMoney,
+  type ShowtimeInventorySeatDto,
+} from '@scenovix/shared';
 import { memo } from 'react';
 
 interface SeatNodeProps {
@@ -99,7 +103,7 @@ export const SeatNode = memo(function SeatNode({
   const size = 2.7;
   const half = size / 2;
 
-  const ariaLabel = `Seat ${seat.seatLabel}, Section ${seat.sectionName}, Row ${seat.rowLabel}, ${seat.categoryName}, ${seat.currency} ${seat.price}, ${describeSeatStatus(visualState)}${seat.isAccessible ? ', Accessible seating' : ''}`;
+  const ariaLabel = `Seat ${seat.seatLabel}, Section ${seat.sectionName}, Row ${seat.rowLabel}, ${seat.categoryName}, ${formatMoney(seat.price, seat.currency)}, ${describeSeatStatus(visualState)}${seat.isAccessible ? ', Accessible seating' : ''}`;
 
   function handleActivate() {
     onInspectSeat(seat.seatId);

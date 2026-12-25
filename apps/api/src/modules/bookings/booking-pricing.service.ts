@@ -149,7 +149,7 @@ export class BookingPricingService {
       params.branchTimezone,
     );
 
-    const currency = params.pricingCurrency || params.branchCurrency || 'USD';
+    const currency = params.pricingCurrency || params.branchCurrency || 'BDT';
     const pricingNotes: string[] = [];
     let seatSubtotalMinor = 0n;
     const pricedSeats: PricedSeatItem[] = [];

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney } from '@scenovix/shared';
 import { Printer, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -81,7 +82,7 @@ export default function PosSalesListPage() {
           <option value="CARD">Card</option>
           <option value="BKASH">bKash</option>
           <option value="NAGAD">Nagad</option>
-          <option value="SSLCOMMERZ">SSLCOMMERZ</option>
+          <option value="STRIPE">Stripe</option>
         </select>
       </div>
 
@@ -131,10 +132,10 @@ export default function PosSalesListPage() {
                     </div>
                   </td>
                   <td className="px-4 py-3 font-semibold text-white tabular-nums">
-                    {sale.currency} {sale.amountPaid}
+                    {formatMoney(sale.amountPaid, sale.currency)}
                     {sale.changeGiven && (
                       <p className="text-[11px] font-normal text-zinc-400">
-                        Change {sale.currency} {sale.changeGiven}
+                        Change {formatMoney(sale.changeGiven, sale.currency)}
                       </p>
                     )}
                   </td>

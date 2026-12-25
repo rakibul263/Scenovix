@@ -31,12 +31,24 @@ import type {
 } from '@scenovix/shared';
 
 import { DatabaseService } from '../../../database/database.service';
+import { CatalogueCacheService } from '../../catalogue-cache/catalogue-cache.service';
 
 @Injectable()
 export class AdminDashboardService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly catalogueCache: CatalogueCacheService,
+  ) {}
 
   async getOverview(): Promise<AdminDashboardOverviewDto> {
+    return this.catalogueCache.getOrSet(
+      'admin:dashboard:overview',
+      async () => this.computeOverview(),
+      10_000,
+    );
+  }
+
+  private async computeOverview(): Promise<AdminDashboardOverviewDto> {
     const db = this.databaseService.getClient();
 
     const [
@@ -324,7 +336,7 @@ export class AdminDashboardService {
         totalBookings: Number(bookingCountRow[0]?.total ?? 0),
         totalTicketsSold: Number(ticketCountRow[0]?.total ?? 0),
         totalRevenue: revenueRow[0]?.total ?? '0.00',
-        currency: 'USD',
+        currency: 'BDT',
       },
       branchStatusDistribution: (['ACTIVE', 'INACTIVE', 'MAINTENANCE', 'ARCHIVED'] as const).map(
         (status) => ({

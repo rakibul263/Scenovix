@@ -24,6 +24,7 @@ import {
   refreshTokens,
   roles,
   sql,
+  userCredentials,
   userProfiles,
   userRoles,
   users,
@@ -43,6 +44,7 @@ import {
 
 import { DatabaseService } from '../../../database/database.service';
 import { AuditService } from '../../audit/audit.service';
+import { PasswordService } from '../../auth/password.service';
 import { MailService } from '../../notifications/mail.service';
 import { RealtimeRoomBuilder } from '../../realtime/realtime.constants';
 import { RealtimeConnectionRegistry } from '../../realtime/realtime-connection-registry.service';
@@ -51,6 +53,7 @@ import { generateOpaqueToken, hashOpaqueToken } from '../../sessions/sessions.se
 import {
   CreateEmployeeDto,
   ListEmployeesQueryDto,
+  ResetEmployeePasswordDto,
   UpdateEmployeeBranchAssignmentsDto,
   UpdateEmployeeDto,
   UpdateEmployeeRolesDto,
@@ -84,6 +87,7 @@ export class EmployeeManagementService {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly auditService: AuditService,
+    private readonly passwordService: PasswordService,
     private readonly mailService: MailService,
     private readonly realtimePublisher: RealtimeEventPublisher,
     private readonly connectionRegistry: RealtimeConnectionRegistry,
@@ -1079,5 +1083,94 @@ export class EmployeeManagementService {
     });
 
     return updated;
+  }
+
+  async resetEmployeePassword(
+    employeeId: string,
+    dto: ResetEmployeePasswordDto,
+    actorUserId: string,
+    context?: { ipAddress?: string; userAgent?: string },
+  ): Promise<{ employeeId: string; passwordUpdatedAt: string; sessionsRevoked: boolean }> {
+    const existing = await this.getEmployeeById(employeeId);
+    if (existing.roles.includes(RoleCode.SuperAdmin)) {
+      throw new ForbiddenException(
+        'Super Admin credentials cannot be modified through branch employee management.',
+      );
+    }
+
+    const db = this.databaseService.getClient();
+    const now = new Date();
+    const passwordHash = await this.passwordService.hash(dto.newPassword);
+    const shouldRevokeSessions = dto.revokeSessions !== false;
+
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(userCredentials)
+        .values({
+          userId: employeeId,
+          passwordHash,
+          passwordAlgorithm: 'argon2id',
+          passwordUpdatedAt: now,
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        })
+        .onConflictDoUpdate({
+          target: userCredentials.userId,
+          set: {
+            passwordHash,
+            passwordAlgorithm: 'argon2id',
+            passwordUpdatedAt: now,
+            failedLoginAttempts: 0,
+            lockedUntil: null,
+          },
+        });
+
+      if (shouldRevokeSessions) {
+        await tx
+          .update(users)
+          .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
+          .where(eq(users.id, employeeId));
+
+        await tx
+          .update(userSessions)
+          .set({
+            revokedAt: now,
+            revokedReason: dto.reason?.trim() || 'ADMIN_PASSWORD_RESET',
+          })
+          .where(and(eq(userSessions.userId, employeeId), isNull(userSessions.revokedAt)));
+
+        await tx
+          .update(refreshTokens)
+          .set({ revokedAt: now })
+          .where(and(eq(refreshTokens.userId, employeeId), isNull(refreshTokens.revokedAt)));
+      }
+    });
+
+    await this.auditService.record({
+      actorUserId,
+      branchId: existing.branches[0]?.branchId ?? null,
+      action: 'ADMIN_EMPLOYEE_PASSWORD_RESET',
+      resourceType: 'employee',
+      resourceId: employeeId,
+      afterState: {
+        sessionsRevoked: shouldRevokeSessions,
+        reason: dto.reason?.trim() || null,
+      },
+      ipAddress: context?.ipAddress,
+      userAgent: context?.userAgent,
+    });
+
+    if (shouldRevokeSessions) {
+      this.connectionRegistry.disconnectUser(
+        employeeId,
+        'Your branch password was updated by Super Admin; please sign in again.',
+      );
+    }
+
+    return {
+      employeeId,
+      passwordUpdatedAt: now.toISOString(),
+      sessionsRevoked: shouldRevokeSessions,
+    };
   }
 }

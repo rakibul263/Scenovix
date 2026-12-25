@@ -31,7 +31,7 @@ export class EventOutboxProcessor implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    const pollMs = Math.max(500, Number(process.env.REALTIME_OUTBOX_POLL_MS ?? 2_000));
+    const pollMs = Math.max(500, Number(process.env.REALTIME_OUTBOX_POLL_MS ?? 8_000));
     this.intervalHandle = setInterval(() => {
       void this.processPendingBatch().catch((err) => {
         this.logger.warn(

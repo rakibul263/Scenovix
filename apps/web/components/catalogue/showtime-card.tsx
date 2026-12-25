@@ -1,6 +1,6 @@
 'use client';
 
-import type { PublicShowtimeDto } from '@scenovix/shared';
+import { formatMoney, type PublicShowtimeDto } from '@scenovix/shared';
 import { Clock, Globe2, MapPin, Ticket } from 'lucide-react';
 import Link from 'next/link';
 
@@ -86,8 +86,8 @@ export function ShowtimeCard({
             </Badge>
           )}
           {showtime.basePrice ? (
-            <span className="text-muted-foreground font-mono text-xs">
-              From {showtime.pricingCurrency ?? ''} {showtime.basePrice}
+            <span className="text-foreground/90 font-mono text-xs font-medium tabular-nums">
+              From {formatMoney(showtime.basePrice, showtime.pricingCurrency)}
             </span>
           ) : null}
         </div>

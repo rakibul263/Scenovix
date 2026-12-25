@@ -65,7 +65,7 @@ export function resolveDatabaseConfig(connectionString?: string): DatabaseConfig
     connectionString: url,
     directConnectionString: directUrl || undefined,
     sslEnabled: true,
-    maxPoolConnections: 10,
+    maxPoolConnections: 20,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
   };

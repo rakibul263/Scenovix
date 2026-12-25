@@ -35,6 +35,11 @@ jobs:
     runs-on: ubuntu-latest
     environment: staging
     timeout-minutes: 15
+    env:
+      STAGING_API_DEPLOY_HOOK_URL: ${{ secrets.STAGING_API_DEPLOY_HOOK_URL }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -59,17 +64,11 @@ jobs:
         run: pnpm --filter @scenovix/database test
 
       - name: Trigger staging API deploy webhook
-        if: ${{ secrets.STAGING_API_DEPLOY_HOOK_URL != '' }}
-        env:
-          HOOK_URL: ${{ secrets.STAGING_API_DEPLOY_HOOK_URL }}
-        run: curl --fail-with-body -X POST "$HOOK_URL"
+        if: ${{ env.STAGING_API_DEPLOY_HOOK_URL != '' }}
+        run: curl --fail-with-body -X POST "$STAGING_API_DEPLOY_HOOK_URL"
 
       - name: Deploy staging Next.js frontend
-        if: ${{ secrets.VERCEL_TOKEN != '' && secrets.VERCEL_ORG_ID != '' && secrets.VERCEL_PROJECT_ID != '' }}
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        if: ${{ env.VERCEL_TOKEN != '' && env.VERCEL_ORG_ID != '' && env.VERCEL_PROJECT_ID != '' }}
         run: |
           npx vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
           npx vercel build --token="$VERCEL_TOKEN"

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney } from '@scenovix/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 
@@ -40,8 +41,8 @@ function PosReceiptsInner() {
           >
             {recentSalesQuery.data.items.map((s) => (
               <option key={s.bookingId} value={s.bookingId}>
-                {s.receiptNumber ?? s.bookingReference} — {s.movieTitle} ({s.currency}{' '}
-                {s.amountPaid})
+                {s.receiptNumber ?? s.bookingReference} — {s.movieTitle} (
+                {formatMoney(s.amountPaid, s.currency)})
               </option>
             ))}
           </select>

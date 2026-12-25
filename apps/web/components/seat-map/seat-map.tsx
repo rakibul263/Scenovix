@@ -1,9 +1,10 @@
 'use client';
 
-import type {
-  CustomerSeatVisualState,
-  ShowtimeSeatMapElementDto,
-  ShowtimeSeatMapResponseDto,
+import {
+  type CustomerSeatVisualState,
+  formatMoney,
+  type ShowtimeSeatMapElementDto,
+  type ShowtimeSeatMapResponseDto,
 } from '@scenovix/shared';
 import { useMemo } from 'react';
 
@@ -92,7 +93,7 @@ export function SeatMap({
       : '';
 
   return (
-    <div className="border-border/80 bg-card/50 relative overflow-hidden rounded-xl border">
+    <div className="border-border/80 bg-card/60 relative overflow-hidden rounded-xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       <SeatMapViewport
         bounds={bounds}
         screenLabel={`${seatMap.showtime.screenName} (${seatMap.showtime.screenType})`}
@@ -167,7 +168,8 @@ export function SeatMap({
           <span className="font-mono font-bold">{inspectedSeat.seatLabel}</span>
           <span className="text-muted-foreground">
             {' '}
-            · {inspectedSeat.categoryName} · {inspectedSeat.currency} {inspectedSeat.price}
+            · {inspectedSeat.categoryName} ·{' '}
+            {formatMoney(inspectedSeat.price, inspectedSeat.currency)}
           </span>
         </div>
       ) : null}

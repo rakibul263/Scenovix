@@ -480,7 +480,7 @@ export class SeatLockingService {
           const updatedBySeatId = new Map(updatedSeats.map((s) => [s.seatId, s]));
 
           let totalCents = 0;
-          let currency = 'USD';
+          let currency = 'BDT';
 
           const holdItems = insertedHolds.map((hold) => {
             const inv = updatedBySeatId.get(hold.seatId)!;
@@ -891,7 +891,7 @@ export class SeatLockingService {
           const invBySeatId = new Map(invSeats.map((s) => [s.seatId, s]));
           const catById = new Map(catRows.map((c) => [c.id, c]));
           let totalCents = 0;
-          let currency = 'USD';
+          let currency = 'BDT';
 
           const mappedSeats = updatedHolds.map((h) => {
             const inv = invBySeatId.get(h.seatId)!;

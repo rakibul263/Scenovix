@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { ScreenGeometry, ShowtimeSeatMapResponseDto } from '@scenovix/shared';
+import {
+  formatMoney,
+  type ScreenGeometry,
+  type ShowtimeSeatMapResponseDto,
+  toWholeTakaNumber,
+} from '@scenovix/shared';
 
+import { findBestAvailableSeatBlock } from '../components/seat-map/best-seat-finder';
 import {
   buildSeatLookupAndOrderedIds,
   resolveCustomerSeatVisualState,
@@ -370,4 +376,211 @@ void test('seat-map adapter and realtime patcher preserve arbitrary uneven layou
   assert.equal(patched.summary.soldSeats, 1);
   assert.equal(patched.summary.availableSeats, 2);
   assert.equal(patched.summary.heldSeats, 0);
+});
+
+test('BDT money utilities format whole Taka integers without floating decimals', () => {
+  assert.equal(toWholeTakaNumber('350.00'), 350);
+  assert.equal(toWholeTakaNumber('1250.60'), 1251);
+  assert.equal(toWholeTakaNumber(null), 0);
+
+  assert.equal(formatMoney('350.00'), '৳350');
+  assert.equal(formatMoney('1250.00', 'BDT'), '৳1,250');
+  assert.equal(formatMoney('0.00', 'USD'), '৳0');
+  assert.equal(formatMoney(750), '৳750');
+});
+
+test('findBestAvailableSeatBlock prefers contiguous center seats and ignores non-available ones', () => {
+  const sampleMap: ShowtimeSeatMapResponseDto = {
+    showtime: {
+      id: 'st-best-1',
+      movieId: 'mov-1',
+      movieTitle: 'Orbital Horizon',
+      movieSlug: 'orbital-horizon',
+      durationMinutes: 142,
+      branchId: 'br-1',
+      branchName: 'Scenovix Dhaka',
+      branchTimezone: 'Asia/Dhaka',
+      cinemaId: 'cin-1',
+      cinemaName: 'Screen 1',
+      screenId: 'scr-1',
+      screenName: 'Screen 1',
+      screenType: 'IMAX',
+      screenWidth: 18,
+      screenHeight: 9,
+      stageWidth: 100,
+      stageDepth: 100,
+      coordinateUnit: 'NORMALIZED',
+      screenPositionConfig: { centerX: 50, centerY: 4, centerZ: 2, tiltDegrees: 5 },
+      layoutConfig: null,
+      layoutVersionId: 'lv-1',
+      layoutVersionNumber: 1,
+      layoutVersionName: 'v1',
+      startTime: '2026-12-20T14:00:00.000Z',
+      endTime: '2026-12-20T16:20:00.000Z',
+      localDate: '2026-12-20',
+      localStartTime: '20:00',
+      localEndTime: '22:20',
+      status: 'PUBLISHED',
+      inventoryVersion: 1,
+      maxSeatsPerBooking: 8,
+      holdDurationSeconds: 600,
+      maxHoldExtensions: 2,
+      serverNow: '2026-12-20T12:00:00.000Z',
+    },
+    categories: [],
+    summary: {
+      totalSeats: 4,
+      availableSeats: 3,
+      heldSeats: 0,
+      soldSeats: 1,
+      blockedSeats: 0,
+      unavailableSeats: 0,
+    },
+    sections: [
+      {
+        id: 'sec-c',
+        name: 'Center',
+        sectionCode: 'C',
+        sectionType: 'CENTER',
+        displayOrder: 0,
+        xPosition: 20,
+        yPosition: 30,
+        width: 60,
+        height: 40,
+        rows: [
+          {
+            id: 'row-e',
+            rowLabel: 'E',
+            rowOrder: 0,
+            xPosition: 30,
+            yPosition: 55,
+            elevationZ: 1,
+            seatSpacing: 4,
+            rowSpacing: 4,
+            alignment: 'CENTER',
+            seats: [
+              {
+                showtimeSeatId: 'inv-1',
+                seatId: 'c-1',
+                sectionId: 'sec-c',
+                rowId: 'row-e',
+                categoryId: 'cat-1',
+                categoryName: 'Standard',
+                categoryCode: 'STANDARD',
+                categoryColorHex: '#64748b',
+                seatLabel: 'C-E1',
+                seatNumber: 1,
+                rowLabel: 'E',
+                sectionCode: 'C',
+                sectionName: 'Center',
+                xPosition: 25,
+                yPosition: 55,
+                zPosition: 1,
+                rotation: 0,
+                isAccessible: false,
+                accessibilityType: null,
+                companionSeatLabel: null,
+                state: 'SOLD',
+                price: '400.00',
+                currency: 'BDT',
+                holdExpiresAt: null,
+                version: 1,
+              },
+              {
+                showtimeSeatId: 'inv-2',
+                seatId: 'c-2',
+                sectionId: 'sec-c',
+                rowId: 'row-e',
+                categoryId: 'cat-1',
+                categoryName: 'Standard',
+                categoryCode: 'STANDARD',
+                categoryColorHex: '#64748b',
+                seatLabel: 'C-E2',
+                seatNumber: 2,
+                rowLabel: 'E',
+                sectionCode: 'C',
+                sectionName: 'Center',
+                xPosition: 46,
+                yPosition: 55,
+                zPosition: 1,
+                rotation: 0,
+                isAccessible: false,
+                accessibilityType: null,
+                companionSeatLabel: null,
+                state: 'AVAILABLE',
+                price: '400.00',
+                currency: 'BDT',
+                holdExpiresAt: null,
+                version: 1,
+              },
+              {
+                showtimeSeatId: 'inv-3',
+                seatId: 'c-3',
+                sectionId: 'sec-c',
+                rowId: 'row-e',
+                categoryId: 'cat-1',
+                categoryName: 'Standard',
+                categoryCode: 'STANDARD',
+                categoryColorHex: '#64748b',
+                seatLabel: 'C-E3',
+                seatNumber: 3,
+                rowLabel: 'E',
+                sectionCode: 'C',
+                sectionName: 'Center',
+                xPosition: 50,
+                yPosition: 55,
+                zPosition: 1,
+                rotation: 0,
+                isAccessible: false,
+                accessibilityType: null,
+                companionSeatLabel: null,
+                state: 'AVAILABLE',
+                price: '400.00',
+                currency: 'BDT',
+                holdExpiresAt: null,
+                version: 1,
+              },
+              {
+                showtimeSeatId: 'inv-4',
+                seatId: 'c-4',
+                sectionId: 'sec-c',
+                rowId: 'row-e',
+                categoryId: 'cat-1',
+                categoryName: 'Standard',
+                categoryCode: 'STANDARD',
+                categoryColorHex: '#64748b',
+                seatLabel: 'C-E4',
+                seatNumber: 4,
+                rowLabel: 'E',
+                sectionCode: 'C',
+                sectionName: 'Center',
+                xPosition: 54,
+                yPosition: 55,
+                zPosition: 1,
+                rotation: 0,
+                isAccessible: false,
+                accessibilityType: null,
+                companionSeatLabel: null,
+                state: 'AVAILABLE',
+                price: '400.00',
+                currency: 'BDT',
+                holdExpiresAt: null,
+                version: 1,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    elements: [],
+  };
+
+  const twoSeats = findBestAvailableSeatBlock(sampleMap, 2);
+  assert.ok(twoSeats);
+  assert.equal(twoSeats.seatLabels.length, 2);
+  // Best centered pair is C-E3 & C-E4 (closest to X=50 center) or C-E2 & C-E3
+  assert.ok(twoSeats.seatIds.includes('c-3'));
+
+  const fourSeats = findBestAvailableSeatBlock(sampleMap, 4);
+  assert.equal(fourSeats, null);
 });

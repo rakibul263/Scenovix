@@ -1,6 +1,6 @@
 'use client';
 
-import type { ShowtimeStatusValue } from '@scenovix/shared';
+import { formatMoney, type ShowtimeStatusValue } from '@scenovix/shared';
 import { ArrowLeft, CalendarDays, Clock, Edit3, Layers } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -153,9 +153,9 @@ export default function AdminShowtimeDetailsPage() {
 
               <div className="bg-background/60 rounded-xl border p-4 text-xs">
                 <p className="text-muted-foreground">Pricing Foundation</p>
-                <p className="mt-1 font-mono text-sm font-semibold">
+                <p className="mt-1 font-mono text-sm font-semibold tabular-nums">
                   {showtime.basePrice
-                    ? `${showtime.pricingCurrency ?? ''} ${showtime.basePrice}`
+                    ? formatMoney(showtime.basePrice, showtime.pricingCurrency)
                     : 'No Base Override'}
                 </p>
                 <p className="text-muted-foreground mt-1">
@@ -194,7 +194,8 @@ export default function AdminShowtimeDetailsPage() {
                         <Badge variant="outline">{rule.dayType}</Badge>
                       </div>
                       <p className="mt-1 font-mono text-sm font-semibold">
-                        {rule.currency} {rule.basePrice} (adj {rule.categoryAdjustment})
+                        {formatMoney(rule.basePrice, rule.currency)} (adj{' '}
+                        {formatMoney(rule.categoryAdjustment, rule.currency)})
                       </p>
                     </div>
                   ))}

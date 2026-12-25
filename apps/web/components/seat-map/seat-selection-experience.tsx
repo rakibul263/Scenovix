@@ -1,16 +1,18 @@
 'use client';
 
-import type {
-  BookingPriceBreakdownDto,
-  CustomerSeatVisualState,
-  RealtimeSeatUpdatePayloadDto,
-  SeatHoldGroupDto,
+import {
+  type BookingPriceBreakdownDto,
+  type CustomerSeatVisualState,
+  formatMoney,
+  type RealtimeSeatUpdatePayloadDto,
+  type SeatHoldGroupDto,
 } from '@scenovix/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
   CalendarClock,
+  Compass,
   Layers,
   MapPin,
   RefreshCw,
@@ -49,6 +51,7 @@ import { ApiClientError } from '@/lib/api-client';
 import { isValidUuid } from '@/lib/navigation-security';
 import { useAuth } from '@/providers/auth-provider';
 
+import { findBestAvailableSeatBlock } from './best-seat-finder';
 import { SeatMap } from './seat-map';
 import { buildSeatLookupAndOrderedIds } from './seat-map-adapter';
 import { SeatMapError, SeatMapLoading } from './seat-map-states';
@@ -385,6 +388,7 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
   const handleToggleSeat = useCallback(
     (seatId: string) => {
       setConflictBanner(null);
+      setInspectedSeatId(seatId);
       if (activeHold && !holdExpiredBanner) {
         toast({
           variant: 'default',
@@ -535,7 +539,13 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
         }}
       />
 
-      <SeatViewingPerspective seat={inspectedGeometry} screen={adapted.screenGeometry} />
+      <SeatViewingPerspective
+        seat={inspectedGeometry}
+        screen={adapted.screenGeometry}
+        sections={map.sections}
+        selectedSeatIds={selectedSeatIdSet}
+        movieTitle={map.showtime.movieTitle}
+      />
     </div>
   );
 
@@ -664,14 +674,57 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
 
         {/* Main 2-Column Layout: SVG Map Left, Summary + Viewing Perspective Right */}
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-          <SeatMap
-            seatMap={map}
-            bounds={adapted.bounds}
-            seatStateById={seatStateById}
-            inspectedSeatId={inspectedGeometry?.seatId ?? inspectedSeatId}
-            onToggleSeat={handleToggleSeat}
-            onInspectSeat={(id) => setInspectedSeatId(id)}
-          />
+          <div className="space-y-3">
+            {!hasActiveUnexpiredHold && (
+              <div className="bg-card/70 border-border/80 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
+                <div className="flex items-center gap-2 text-zinc-300">
+                  <Compass className="text-primary h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="font-medium">Quick pick best seats</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[1, 2, 3, 4]
+                    .filter((cnt) => cnt <= maxSeatsPerBooking)
+                    .map((cnt) => (
+                      <Button
+                        key={cnt}
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        onClick={() => {
+                          const match = findBestAvailableSeatBlock(map, cnt);
+                          if (!match) {
+                            toast({
+                              variant: 'error',
+                              title: 'No contiguous seats found',
+                              description: `Could not find ${cnt} adjacent available seats in one row.`,
+                            });
+                            return;
+                          }
+                          holdIdemKeyRef.current = generateIdemKey();
+                          setConflictBanner(null);
+                          setHoldExpiredBanner(false);
+                          setSelectedSeatIds(match.seatIds);
+                          setInspectedSeatId(
+                            match.seatIds[Math.floor(match.seatIds.length / 2)] ?? null,
+                          );
+                        }}
+                      >
+                        {cnt} {cnt === 1 ? 'Seat' : 'Seats'}
+                      </Button>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            <SeatMap
+              seatMap={map}
+              bounds={adapted.bounds}
+              seatStateById={seatStateById}
+              inspectedSeatId={inspectedGeometry?.seatId ?? inspectedSeatId}
+              onToggleSeat={handleToggleSeat}
+              onInspectSeat={(id) => setInspectedSeatId(id)}
+            />
+          </div>
 
           <aside
             aria-label="Selection summary and seat viewing preview"
@@ -693,7 +746,8 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
                   held
                 </p>
                 <p className="text-muted-foreground font-mono text-xs">
-                  {activeHold!.currency} {activeHold!.totalAmount} · Review timer &amp; view
+                  {formatMoney(activeHold!.totalAmount, activeHold!.currency)} · Review timer &amp;
+                  view
                 </p>
               </>
             ) : (

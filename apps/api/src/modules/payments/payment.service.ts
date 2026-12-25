@@ -868,6 +868,7 @@ export class PaymentService {
 
     const providerResult = await adapter.verifyPayment({
       providerReference: paymentRow.providerReference ?? paymentRow.id,
+      gatewaySessionKey: paymentRow.gatewaySessionKey,
       valId: valId ?? paymentRow.validationId ?? undefined,
       expectedAmount: paymentRow.amount,
       expectedCurrency: paymentRow.currency,
@@ -1482,7 +1483,7 @@ export class PaymentService {
     providerCode: string,
     payload: Record<string, unknown>,
     headers: Record<string, string | string[] | undefined>,
-    meta?: { ipAddress?: string | null; userAgent?: string | null },
+    meta?: { ipAddress?: string | null; userAgent?: string | null; rawBody?: Buffer | string },
   ): Promise<{ received: boolean; duplicate: boolean; verified: boolean; eventKey: string }> {
     const adapter = this.providerRegistry.getAdapter(providerCode);
     if (!adapter || !adapter.isConfigured()) {
@@ -1492,7 +1493,7 @@ export class PaymentService {
       });
     }
 
-    const sigCheck = adapter.verifyWebhookSignature(payload, headers);
+    const sigCheck = adapter.verifyWebhookSignature(payload, headers, meta?.rawBody);
     const parsed = adapter.parseWebhookEvent(payload);
     const db = this.databaseService.getClient();
 
@@ -1516,13 +1517,21 @@ export class PaymentService {
       });
     }
 
-    const [paymentRow] = parsed.providerReference
+    let [paymentRow] = parsed.providerReference
       ? await db
           .select()
           .from(payments)
           .where(eq(payments.providerReference, parsed.providerReference))
           .limit(1)
       : [];
+
+    if (!paymentRow && parsed.valId) {
+      [paymentRow] = await db
+        .select()
+        .from(payments)
+        .where(eq(payments.gatewaySessionKey, parsed.valId))
+        .limit(1);
+    }
 
     // Deduplicate on (provider, eventKey) atomically via unique constraint
     let webhookEventId: string | null = null;

@@ -120,7 +120,7 @@ export function BranchForm({
           latitude: '',
           longitude: '',
           timezone: 'Asia/Dhaka',
-          currency: 'USD',
+          currency: 'BDT',
           openingTime: '09:00',
           closingTime: '23:30',
           operatingDays: [...OPERATING_DAYS],

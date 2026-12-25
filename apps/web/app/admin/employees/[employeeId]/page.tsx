@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowLeft,
   Building2,
+  KeyRound,
   Loader2,
   Mail,
   Pencil,
@@ -12,8 +13,8 @@ import {
   UserCheck,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 
 import { AdminShell } from '@/components/admin/admin-shell';
 import {
@@ -23,6 +24,7 @@ import {
   RoleBadge,
   UserStatusBadge,
 } from '@/components/admin/status-badges';
+import { PasswordInput } from '@/components/auth/password-input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -37,22 +39,76 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
-import { useAdminEmployee, useUpdateEmployeeStatus } from '@/hooks/use-admin';
+import {
+  useAdminEmployee,
+  useResetEmployeePassword,
+  useUpdateEmployeeStatus,
+} from '@/hooks/use-admin';
 import { ApiClientError } from '@/lib/api-client';
 
-export default function AdminEmployeeDetailPage() {
+function AdminEmployeeDetailInner() {
   const params = useParams<{ employeeId: string }>();
+  const searchParams = useSearchParams();
   const employeeId = params?.employeeId ?? '';
   const { toast } = useToast();
 
   const employeeQuery = useAdminEmployee(employeeId);
   const statusMutation = useUpdateEmployeeStatus(employeeId);
+  const passwordMutation = useResetEmployeePassword(employeeId);
 
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [nextStatus, setNextStatus] = useState<'ACTIVE' | 'INACTIVE' | 'SUSPENDED'>('INACTIVE');
   const [reason, setReason] = useState('');
 
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(
+    () => searchParams.get('resetPassword') === '1',
+  );
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordReason, setPasswordReason] = useState('');
+  const [revokeSessions, setRevokeSessions] = useState(true);
+
   const employee = employeeQuery.data;
+
+  const handlePasswordResetConfirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      toast({
+        title: 'Passwords do not match',
+        description: 'Confirm password must match the new password.',
+        variant: 'error',
+      });
+      return;
+    }
+
+    try {
+      await passwordMutation.mutateAsync({
+        newPassword,
+        reason: passwordReason.trim() || undefined,
+        revokeSessions,
+      });
+      toast({
+        title: 'Branch account password updated',
+        description: revokeSessions
+          ? 'New password saved and active branch sessions revoked.'
+          : 'New password saved without revoking active sessions.',
+        variant: 'success',
+      });
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordReason('');
+      setPasswordDialogOpen(false);
+    } catch (error) {
+      toast({
+        title: 'Failed to change password',
+        description:
+          error instanceof ApiClientError
+            ? error.message
+            : 'Password must include uppercase, lowercase, number, and special character.',
+        variant: 'error',
+      });
+    }
+  };
 
   const handleStatusConfirm = async () => {
     try {
@@ -198,6 +254,21 @@ export default function AdminEmployeeDetailPage() {
                   <ShieldAlert className="h-4 w-4" />
                   {employee.status === 'ACTIVE' ? 'Deactivate / Suspend' : 'Change Account Status'}
                 </Button>
+
+                <Button
+                  type="button"
+                  className="w-full"
+                  onClick={() => {
+                    setNewPassword('');
+                    setConfirmPassword('');
+                    setPasswordReason('');
+                    setRevokeSessions(true);
+                    setPasswordDialogOpen(true);
+                  }}
+                >
+                  <KeyRound className="h-4 w-4" />
+                  Change Branch Password
+                </Button>
               </CardContent>
             </Card>
           </div>
@@ -318,8 +389,81 @@ export default function AdminEmployeeDetailPage() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+
+          <Dialog open={passwordDialogOpen} onOpenChange={setPasswordDialogOpen}>
+            <DialogContent>
+              <form onSubmit={(e) => void handlePasswordResetConfirm(e)}>
+                <DialogHeader>
+                  <DialogTitle>Change Branch Staff Password</DialogTitle>
+                  <DialogDescription>
+                    Set a new password for {employee.fullName} ({employee.email}) directly as Super
+                    Admin — no old password required.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="mt-4 space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="emp-new-password">New Password</Label>
+                    <PasswordInput
+                      id="emp-new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Minimum 8 chars (A-Z, a-z, 0-9, symbol)"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="emp-confirm-password">Confirm New Password</Label>
+                    <PasswordInput
+                      id="emp-confirm-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter new password"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="emp-password-reason">Audit Note (Optional)</Label>
+                    <Input
+                      id="emp-password-reason"
+                      value={passwordReason}
+                      onChange={(e) => setPasswordReason(e.target.value)}
+                      placeholder="Scheduled rotation or forgotten credential..."
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={revokeSessions}
+                      onChange={(e) => setRevokeSessions(e.target.checked)}
+                    />
+                    <span>Revoke active branch sessions immediately</span>
+                  </label>
+                </div>
+                <DialogFooter className="mt-6">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setPasswordDialogOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={passwordMutation.isPending}>
+                    {passwordMutation.isPending ? 'Saving...' : 'Update Password'}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
       )}
     </AdminShell>
+  );
+}
+
+export default function AdminEmployeeDetailPage() {
+  return (
+    <Suspense fallback={null}>
+      <AdminEmployeeDetailInner />
+    </Suspense>
   );
 }

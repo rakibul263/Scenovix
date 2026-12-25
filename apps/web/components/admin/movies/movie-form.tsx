@@ -8,6 +8,7 @@ import {
   type MovieMediaStorageProviderValue,
 } from '@scenovix/shared';
 import { Film, ImagePlus, Plus, Save, Trash2, Upload } from 'lucide-react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -141,17 +142,17 @@ export function MovieForm({ initialMovie }: { initialMovie?: AdminMovieDetailDto
       const uploaded = await uploadMutation.mutateAsync(file);
       if (target === 'poster') {
         setPosterUrl(uploaded.url);
-        setPosterStorageProvider('LOCAL_MANAGED');
+        setPosterStorageProvider(uploaded.storageProvider);
         setPosterStorageKey(uploaded.storageKey);
       } else {
         setBackdropUrl(uploaded.url);
-        setBackdropStorageProvider('LOCAL_MANAGED');
+        setBackdropStorageProvider(uploaded.storageProvider);
         setBackdropStorageKey(uploaded.storageKey);
       }
       toast({
         variant: 'success',
-        title: `${target === 'poster' ? 'Poster' : 'Backdrop'} uploaded`,
-        description: `Validated (${Math.round(uploaded.fileSizeBytes / 1024)} KB) and staged safely.`,
+        title: `${target === 'poster' ? 'Poster' : 'Banner / Backdrop'} uploaded`,
+        description: `${uploaded.storageProvider === 'CLOUDINARY' ? 'Uploaded to Cloudinary' : 'Stored safely'} (${Math.round(uploaded.fileSizeBytes / 1024)} KB).`,
       });
     } catch (error) {
       toast({
@@ -180,7 +181,10 @@ export function MovieForm({ initialMovie }: { initialMovie?: AdminMovieDetailDto
         mediaType: 'POSTER',
         url: posterUrl.trim(),
         storageProvider: posterStorageProvider,
-        storageKey: posterStorageProvider === 'LOCAL_MANAGED' ? posterStorageKey : undefined,
+        storageKey:
+          posterStorageProvider === 'LOCAL_MANAGED' || posterStorageProvider === 'CLOUDINARY'
+            ? posterStorageKey
+            : undefined,
         altText: `${title.trim() || 'Movie'} poster`,
         displayOrder: 0,
         isPrimary: true,
@@ -188,11 +192,14 @@ export function MovieForm({ initialMovie }: { initialMovie?: AdminMovieDetailDto
     }
     if (backdropUrl.trim()) {
       media.push({
-        mediaType: 'BACKDROP',
+        mediaType: initialBackdrop?.mediaType === 'BANNER' ? 'BANNER' : 'BACKDROP',
         url: backdropUrl.trim(),
         storageProvider: backdropStorageProvider,
-        storageKey: backdropStorageProvider === 'LOCAL_MANAGED' ? backdropStorageKey : undefined,
-        altText: `${title.trim() || 'Movie'} backdrop`,
+        storageKey:
+          backdropStorageProvider === 'LOCAL_MANAGED' || backdropStorageProvider === 'CLOUDINARY'
+            ? backdropStorageKey
+            : undefined,
+        altText: `${title.trim() || 'Movie'} banner`,
         displayOrder: 1,
         isPrimary: true,
       });
@@ -590,7 +597,9 @@ export function MovieForm({ initialMovie }: { initialMovie?: AdminMovieDetailDto
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="movie-backdrop-url">Backdrop Image URL</Label>
+                <Label htmlFor="movie-backdrop-url">
+                  Banner / Backdrop Image URL (Cloudinary Upload or HTTPS CDN)
+                </Label>
                 <div className="flex flex-wrap gap-2">
                   <Input
                     id="movie-backdrop-url"
@@ -600,12 +609,12 @@ export function MovieForm({ initialMovie }: { initialMovie?: AdminMovieDetailDto
                       setBackdropStorageProvider('EXTERNAL_URL');
                       setBackdropStorageKey('');
                     }}
-                    placeholder="https://cdn.example.com/backdrops/movie.jpg"
+                    placeholder="https://res.cloudinary.com/.../banner.jpg"
                     className="min-w-60 flex-1"
                   />
                   <label className="border-input bg-background hover:bg-accent inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-xs font-medium">
                     <Upload className="h-3.5 w-3.5" />
-                    <span>Upload Backdrop</span>
+                    <span>{uploadMutation.isPending ? 'Uploading...' : 'Upload Banner'}</span>
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp,image/avif"
@@ -614,6 +623,16 @@ export function MovieForm({ initialMovie }: { initialMovie?: AdminMovieDetailDto
                     />
                   </label>
                 </div>
+                {backdropUrl ? (
+                  <Image
+                    src={backdropUrl}
+                    alt="Movie banner preview"
+                    width={480}
+                    height={160}
+                    unoptimized
+                    className="border-border/70 mt-2 h-24 w-full max-w-md rounded-md border object-cover"
+                  />
+                ) : null}
               </div>
 
               <div className="space-y-1.5">

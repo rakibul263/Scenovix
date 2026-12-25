@@ -10,8 +10,8 @@ import {
 } from 'class-validator';
 
 export class InitiatePaymentDto {
-  @IsIn(['CASH', 'CARD', 'BKASH', 'NAGAD', 'STRIPE', 'SSLCOMMERZ', 'OTHER'])
-  paymentMethod!: 'CASH' | 'CARD' | 'BKASH' | 'NAGAD' | 'STRIPE' | 'SSLCOMMERZ' | 'OTHER';
+  @IsIn(['CASH', 'CARD', 'BKASH', 'NAGAD', 'STRIPE', 'OTHER'])
+  paymentMethod!: 'CASH' | 'CARD' | 'BKASH' | 'NAGAD' | 'STRIPE' | 'OTHER';
 
   @IsOptional()
   @IsUrl({ require_tld: false })

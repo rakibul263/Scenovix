@@ -391,7 +391,7 @@ export class BranchManagementService {
           latitude: dto.latitude?.trim() || null,
           longitude: dto.longitude?.trim() || null,
           timezone: dto.timezone.trim(),
-          currency: (dto.currency ?? 'USD').trim().toUpperCase(),
+          currency: (dto.currency ?? 'BDT').trim().toUpperCase(),
           openingTime: normalizeTime(dto.openingTime),
           closingTime: normalizeTime(dto.closingTime),
           operatingDays: dto.operatingDays,

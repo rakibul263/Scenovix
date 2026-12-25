@@ -4,7 +4,7 @@ export type MovieStatusValue =
 export type MovieMediaTypeValue =
   'POSTER' | 'BACKDROP' | 'BANNER' | 'TRAILER' | 'GALLERY' | 'STILL';
 
-export type MovieMediaStorageProviderValue = 'LOCAL_MANAGED' | 'EXTERNAL_URL';
+export type MovieMediaStorageProviderValue = 'LOCAL_MANAGED' | 'CLOUDINARY' | 'EXTERNAL_URL';
 
 export type CastCreditTypeValue = 'CAST' | 'CREW';
 
@@ -43,7 +43,7 @@ export interface MovieMediaDto {
 }
 
 export interface UploadedMovieMediaDto {
-  storageProvider: 'LOCAL_MANAGED';
+  storageProvider: 'LOCAL_MANAGED' | 'CLOUDINARY';
   storageKey: string;
   url: string;
   mimeType: string;

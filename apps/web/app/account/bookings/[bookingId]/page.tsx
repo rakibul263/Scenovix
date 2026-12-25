@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney } from '@scenovix/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -221,7 +222,7 @@ export default function CustomerBookingDetailPage() {
                         <span className="text-muted-foreground">{seat.categoryName}</span>
                       </div>
                       <span className="font-mono font-semibold">
-                        {seat.currency} {seat.ticketPrice}
+                        {formatMoney(seat.ticketPrice, seat.currency)}
                       </span>
                     </div>
                   ))}
@@ -231,14 +232,14 @@ export default function CustomerBookingDetailPage() {
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Subtotal</span>
                     <span className="font-mono">
-                      {booking.currency} {booking.subtotal}
+                      {formatMoney(booking.subtotal, booking.currency)}
                     </span>
                   </div>
                   {Number(booking.discountAmount) > 0 ? (
                     <div className="flex justify-between text-emerald-300">
                       <span>Discount</span>
                       <span className="font-mono">
-                        -{booking.currency} {booking.discountAmount}
+                        -{formatMoney(booking.discountAmount, booking.currency)}
                       </span>
                     </div>
                   ) : null}
@@ -246,7 +247,7 @@ export default function CustomerBookingDetailPage() {
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Service Fee</span>
                       <span className="font-mono">
-                        {booking.currency} {booking.serviceFeeAmount}
+                        {formatMoney(booking.serviceFeeAmount, booking.currency)}
                       </span>
                     </div>
                   ) : null}
@@ -254,14 +255,14 @@ export default function CustomerBookingDetailPage() {
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Tax</span>
                       <span className="font-mono">
-                        {booking.currency} {booking.taxAmount}
+                        {formatMoney(booking.taxAmount, booking.currency)}
                       </span>
                     </div>
                   ) : null}
                   <div className="border-border/70 flex justify-between border-t pt-2 text-sm font-bold">
                     <span>Total Amount</span>
                     <span className="font-mono">
-                      {booking.currency} {booking.totalAmount}
+                      {formatMoney(booking.totalAmount, booking.currency)}
                     </span>
                   </div>
                 </div>
@@ -356,8 +357,8 @@ export default function CustomerBookingDetailPage() {
                         <div>
                           <div className="flex items-center gap-2">
                             <RefundStatusBadge status={rf.status} />
-                            <span className="font-mono font-bold">
-                              {rf.currency} {rf.amount}
+                            <span className="font-mono font-bold tabular-nums">
+                              {formatMoney(rf.amount, rf.currency)}
                             </span>
                           </div>
                           <p className="text-muted-foreground mt-0.5">{rf.reason}</p>
@@ -398,10 +399,8 @@ export default function CustomerBookingDetailPage() {
                           </span>
                           <PaymentStatusBadge status={p.status} />
                         </div>
-                        <div className="flex justify-between font-mono">
-                          <span>
-                            {p.currency} {p.amount}
-                          </span>
+                        <div className="flex justify-between font-mono tabular-nums">
+                          <span>{formatMoney(p.amount, p.currency)}</span>
                           <span className="text-muted-foreground">
                             {p.providerReference ?? p.id.slice(0, 8)}
                           </span>

@@ -16,6 +16,7 @@ import { useMemo, useState } from 'react';
 
 import { MoviePoster, resolveMovieMediaUrl } from '@/components/admin/movies/movie-poster';
 import { MovieStatusBadge } from '@/components/admin/movies/movie-status-badge';
+import { MovieTrailerDialog } from '@/components/catalogue/movie-trailer-dialog';
 import { ShowtimeCard } from '@/components/catalogue/showtime-card';
 import { CustomerShell } from '@/components/customer/customer-shell';
 import { Badge } from '@/components/ui/badge';
@@ -61,6 +62,7 @@ export function MovieDetails({ movie }: { movie: PublicMovieDetailDto }) {
 
   const [branchOverride, setBranchOverride] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>(() => searchParams.get('date') ?? '');
+  const [trailerOpen, setTrailerOpen] = useState(false);
 
   const selectedBranchId = branchOverride !== null ? branchOverride : initialBranch;
 
@@ -189,11 +191,9 @@ export function MovieDetails({ movie }: { movie: PublicMovieDetailDto }) {
                   </Button>
                 ) : null}
                 {movie.trailerUrl ? (
-                  <Button type="button" variant="outline" asChild>
-                    <a href={movie.trailerUrl} target="_blank" rel="noreferrer">
-                      <PlayCircle className="text-primary h-4 w-4" aria-hidden="true" />
-                      Watch Official Trailer
-                    </a>
+                  <Button type="button" variant="outline" onClick={() => setTrailerOpen(true)}>
+                    <PlayCircle className="text-primary h-4 w-4" aria-hidden="true" />
+                    Watch Trailer
                   </Button>
                 ) : null}
               </div>
@@ -201,6 +201,15 @@ export function MovieDetails({ movie }: { movie: PublicMovieDetailDto }) {
           </div>
         </div>
       </section>
+
+      {movie.trailerUrl ? (
+        <MovieTrailerDialog
+          open={trailerOpen}
+          onOpenChange={setTrailerOpen}
+          title={movie.title}
+          trailerUrl={movie.trailerUrl}
+        />
+      ) : null}
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-8 sm:px-6">
         {/* Available Branches & Published Showtimes */}

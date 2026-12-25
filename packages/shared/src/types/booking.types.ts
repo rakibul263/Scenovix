@@ -21,10 +21,9 @@ export type PaymentStatusValue =
   | 'PARTIALLY_REFUNDED'
   | 'REFUNDED';
 
-export type PaymentMethodValue =
-  'CASH' | 'CARD' | 'BKASH' | 'NAGAD' | 'STRIPE' | 'SSLCOMMERZ' | 'OTHER';
+export type PaymentMethodValue = 'CASH' | 'CARD' | 'BKASH' | 'NAGAD' | 'STRIPE' | 'OTHER';
 
-export type PaymentProviderCode = 'sslcommerz' | 'sandbox_test' | 'none';
+export type PaymentProviderCode = 'stripe' | 'sandbox_test' | 'none';
 
 export type RefundStatusValue = 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED';
 

@@ -1,6 +1,6 @@
 'use client';
 
-import type { PaymentMethodValue } from '@scenovix/shared';
+import { formatMoney, type PaymentMethodValue } from '@scenovix/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -321,7 +321,7 @@ export function BookingCheckoutExperience({ bookingId }: { bookingId: string }) 
                         </p>
                       </div>
                       <span className="font-mono font-semibold">
-                        {seat.currency} {seat.ticketPrice}
+                        {formatMoney(seat.ticketPrice, seat.currency)}
                       </span>
                     </div>
                   ))}
@@ -419,7 +419,7 @@ export function BookingCheckoutExperience({ bookingId }: { bookingId: string }) 
                       />
                       <span className="font-medium">
                         I confirm the showtime ({booking.branchTimezone}), selected seats, and{' '}
-                        {booking.currency} {booking.totalAmount} payable total.
+                        {formatMoney(booking.totalAmount, booking.currency)} payable total.
                       </span>
                     </label>
                   </div>
@@ -434,7 +434,7 @@ export function BookingCheckoutExperience({ bookingId }: { bookingId: string }) 
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm">Authoritative Price Breakdown</CardTitle>
                 <CardDescription className="text-xs">
-                  Server-verified totals in {booking.currency}
+                  Server-verified totals in BDT (৳)
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -453,7 +453,7 @@ export function BookingCheckoutExperience({ bookingId }: { bookingId: string }) 
                       Tickets ({booking.priceBreakdown.seatCount})
                     </span>
                     <span className="font-mono">
-                      {booking.currency} {booking.priceBreakdown.seatSubtotal}
+                      {formatMoney(booking.priceBreakdown.seatSubtotal, booking.currency)}
                     </span>
                   </div>
 
@@ -466,7 +466,7 @@ export function BookingCheckoutExperience({ bookingId }: { bookingId: string }) 
                           : ''}
                       </span>
                       <span className="font-mono">
-                        -{booking.currency} {booking.priceBreakdown.discountAmount}
+                        -{formatMoney(booking.priceBreakdown.discountAmount, booking.currency)}
                       </span>
                     </div>
                   ) : null}
@@ -475,7 +475,7 @@ export function BookingCheckoutExperience({ bookingId }: { bookingId: string }) 
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Service Fee</span>
                       <span className="font-mono">
-                        {booking.currency} {booking.priceBreakdown.serviceFeeAmount}
+                        {formatMoney(booking.priceBreakdown.serviceFeeAmount, booking.currency)}
                       </span>
                     </div>
                   ) : null}
@@ -486,7 +486,7 @@ export function BookingCheckoutExperience({ bookingId }: { bookingId: string }) 
                         Tax ({booking.priceBreakdown.taxRatePercent}%)
                       </span>
                       <span className="font-mono">
-                        {booking.currency} {booking.priceBreakdown.taxAmount}
+                        {formatMoney(booking.priceBreakdown.taxAmount, booking.currency)}
                       </span>
                     </div>
                   ) : null}
@@ -494,7 +494,7 @@ export function BookingCheckoutExperience({ bookingId }: { bookingId: string }) 
                   <div className="border-border/80 flex items-center justify-between border-t pt-3 text-sm font-bold">
                     <span>Total Payable</span>
                     <span className="font-mono text-base">
-                      {booking.currency} {booking.totalAmount}
+                      {formatMoney(booking.totalAmount, booking.currency)}
                     </span>
                   </div>
                 </div>
@@ -523,7 +523,7 @@ export function BookingCheckoutExperience({ bookingId }: { bookingId: string }) 
                       <span>
                         {initiateMutation.isPending
                           ? 'Starting Payment Session...'
-                          : `Pay ${booking.currency} ${booking.totalAmount}`}
+                          : `Pay ${formatMoney(booking.totalAmount, booking.currency)}`}
                       </span>
                       {!initiateMutation.isPending ? (
                         <ArrowRight className="h-4 w-4" aria-hidden="true" />

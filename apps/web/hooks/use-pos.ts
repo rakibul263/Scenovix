@@ -141,6 +141,11 @@ export function usePosMutations() {
   const qc = useQueryClient();
 
   const invalidateAllPos = () => qc.invalidateQueries({ queryKey: ['pos'] });
+  const invalidateSeatAvailability = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ['pos', 'showtime', 'seat-map'] }),
+      qc.invalidateQueries({ queryKey: ['pos', 'showtimes'] }),
+    ]);
 
   const openShift = useMutation({
     mutationFn: (input: OpenCashierShiftInput) => posApi.openPosShift(accessToken, input),
@@ -180,13 +185,13 @@ export function usePosMutations() {
   const holdSeats = useMutation({
     mutationFn: (args: { showtimeId: string; seatIds: string[]; idempotencyKey: string }) =>
       posApi.createPosHold({ ...args, accessToken }),
-    onSuccess: invalidateAllPos,
+    onSuccess: invalidateSeatAvailability,
   });
 
   const releaseHold = useMutation({
     mutationFn: (args: { holdId: string; idempotencyKey: string }) =>
       posApi.releasePosHold({ ...args, accessToken }),
-    onSuccess: invalidateAllPos,
+    onSuccess: invalidateSeatAvailability,
   });
 
   const quoteSale = useMutation({

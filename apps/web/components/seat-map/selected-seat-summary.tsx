@@ -1,9 +1,10 @@
 'use client';
 
-import type {
-  BookingPriceBreakdownDto,
-  SeatHoldGroupDto,
-  ShowtimeInventorySeatDto,
+import {
+  type BookingPriceBreakdownDto,
+  formatMoney,
+  type SeatHoldGroupDto,
+  type ShowtimeInventorySeatDto,
 } from '@scenovix/shared';
 import { Lock, Tag, Ticket, X } from 'lucide-react';
 import { useState } from 'react';
@@ -72,7 +73,7 @@ export function SelectedSeatSummary({
     (sum, s) => sum + Math.round(Number(s.price || 0) * 100),
     0,
   );
-  const estimatedCurrency = selectedSeats[0]?.currency ?? 'USD';
+  const estimatedCurrency = selectedSeats[0]?.currency ?? 'BDT';
 
   return (
     <Card>
@@ -121,7 +122,7 @@ export function SelectedSeatSummary({
                   <span className="text-muted-foreground"> · {item.categoryName}</span>
                 </div>
                 <span className="font-mono font-medium">
-                  {item.currency} {item.price}
+                  {formatMoney(item.price, item.currency)}
                 </span>
               </div>
             ))}
@@ -129,7 +130,7 @@ export function SelectedSeatSummary({
             <div className="border-border/70 flex items-center justify-between border-t pt-3 text-sm">
               <span className="font-medium">Hold Subtotal</span>
               <span className="font-mono font-bold">
-                {activeHold!.currency} {activeHold!.totalAmount}
+                {formatMoney(activeHold!.totalAmount, activeHold!.currency)}
               </span>
             </div>
 
@@ -185,13 +186,13 @@ export function SelectedSeatSummary({
                     <div className="flex justify-between">
                       <span>Discount ({promoBreakdown.appliedDiscount.code})</span>
                       <span className="font-mono">
-                        -{promoBreakdown.currency} {promoBreakdown.discountAmount}
+                        -{formatMoney(promoBreakdown.discountAmount, promoBreakdown.currency)}
                       </span>
                     </div>
                     <div className="mt-1 flex justify-between font-semibold">
                       <span>Estimated Payable Total</span>
                       <span className="font-mono">
-                        {promoBreakdown.currency} {promoBreakdown.totalAmount}
+                        {formatMoney(promoBreakdown.totalAmount, promoBreakdown.currency)}
                       </span>
                     </div>
                   </div>
@@ -225,7 +226,7 @@ export function SelectedSeatSummary({
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className="font-mono font-medium">
-                    {seat.currency} {seat.price}
+                    {formatMoney(seat.price, seat.currency)}
                   </span>
                   <button
                     type="button"
@@ -243,7 +244,7 @@ export function SelectedSeatSummary({
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Estimated Subtotal</span>
                 <span className="font-mono font-bold">
-                  {estimatedCurrency} {(estimatedCents / 100).toFixed(2)}
+                  {formatMoney(estimatedCents / 100, estimatedCurrency)}
                 </span>
               </div>
               <p className="text-muted-foreground text-[11px]">

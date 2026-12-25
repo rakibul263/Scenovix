@@ -12,6 +12,7 @@
     "dev": "pnpm --filter \"./packages/*\" build && pnpm --parallel --filter @scenovix/web --filter @scenovix/api dev",
     "dev:web": "pnpm --filter @scenovix/web^... build && pnpm --filter @scenovix/web dev",
     "dev:api": "pnpm --filter @scenovix/api^... build && pnpm --filter @scenovix/api dev",
+    "start": "pnpm --parallel --filter @scenovix/web --filter @scenovix/api start",
     "build": "pnpm -r build",
     "build:web": "pnpm --filter @scenovix/web... build",
     "build:api": "pnpm --filter @scenovix/api... build",

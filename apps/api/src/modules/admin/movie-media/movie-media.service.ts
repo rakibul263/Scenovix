@@ -1,10 +1,16 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, sep } from 'node:path';
 
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import type {
   MovieMediaInput,
   MovieMediaStorageProviderValue,
@@ -20,6 +26,14 @@ export interface UploadedImagePayload {
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const SAFE_STORAGE_KEY_REGEX = /^[0-9a-f]{8}-[0-9a-f-]{27}\.(jpg|png|webp|avif)$/i;
+const SAFE_CLOUDINARY_KEY_REGEX = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/;
+
+interface CloudinaryConfig {
+  cloudName: string;
+  apiKey: string;
+  apiSecret: string;
+  folder: string;
+}
 
 const PRIVATE_IP_OR_HOST_PATTERNS = [
   /^localhost$/i,
@@ -87,11 +101,93 @@ export class MovieMediaService {
   );
 
   constructor() {
-    if (process.env.NODE_ENV === 'production' && !process.env.MEDIA_UPLOAD_DIR?.trim()) {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      !this.getCloudinaryConfig() &&
+      !process.env.MEDIA_UPLOAD_DIR?.trim()
+    ) {
       this.logger.warn(
-        'MEDIA_UPLOAD_DIR is unset in production; managed image uploads default to ephemeral temp directory.',
+        'Neither Cloudinary nor MEDIA_UPLOAD_DIR is configured in production; managed image uploads default to ephemeral temp directory.',
       );
     }
+  }
+
+  private getCloudinaryConfig(): CloudinaryConfig | null {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim() ?? '';
+    const apiKey = process.env.CLOUDINARY_API_KEY?.trim() ?? '';
+    const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim() ?? '';
+    const rawFolder = process.env.CLOUDINARY_UPLOAD_FOLDER?.trim() || 'scenovix/movies';
+    const folder = rawFolder.replace(/^\/+|\/+$/g, '') || 'scenovix/movies';
+
+    if (!cloudName || !apiKey || !apiSecret) {
+      return null;
+    }
+
+    return { cloudName, apiKey, apiSecret, folder };
+  }
+
+  private async uploadToCloudinary(
+    file: UploadedImagePayload,
+    detected: { ext: 'jpg' | 'png' | 'webp' | 'avif'; mime: string },
+    cfg: CloudinaryConfig,
+  ): Promise<UploadedMovieMediaDto> {
+    const timestamp = Math.floor(Date.now() / 1000);
+    const assetUuid = randomUUID();
+    const signaturePayload = `folder=${cfg.folder}&public_id=${assetUuid}&timestamp=${timestamp}${cfg.apiSecret}`;
+    const signature = createHash('sha1').update(signaturePayload, 'utf8').digest('hex');
+
+    const formData = new FormData();
+    const blob = new Blob([new Uint8Array(file.buffer)], { type: detected.mime });
+    formData.append('file', blob, `scenovix-${assetUuid}.${detected.ext}`);
+    formData.append('api_key', cfg.apiKey);
+    formData.append('timestamp', String(timestamp));
+    formData.append('folder', cfg.folder);
+    formData.append('public_id', assetUuid);
+    formData.append('signature', signature);
+
+    let payload: Record<string, unknown>;
+    try {
+      const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloudName)}/image/upload`,
+        {
+          method: 'POST',
+          body: formData,
+          signal: AbortSignal.timeout(20_000),
+        },
+      );
+      payload = (await response.json()) as Record<string, unknown>;
+      if (!response.ok) {
+        const errMsg =
+          payload.error && typeof payload.error === 'object'
+            ? (payload.error as { message?: string }).message
+            : undefined;
+        throw new Error(errMsg || `Cloudinary HTTP ${response.status}`);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Cloudinary upload failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+      throw new BadGatewayException(
+        'Failed to upload movie media to Cloudinary. Please try again.',
+      );
+    }
+
+    const secureUrl = typeof payload.secure_url === 'string' ? payload.secure_url.trim() : '';
+    const publicId =
+      typeof payload.public_id === 'string' && payload.public_id.trim()
+        ? payload.public_id.trim()
+        : `${cfg.folder}/${assetUuid}`;
+    if (!secureUrl.startsWith('https://')) {
+      throw new BadGatewayException('Cloudinary returned an invalid image URL.');
+    }
+
+    return {
+      storageProvider: 'CLOUDINARY',
+      storageKey: publicId,
+      url: secureUrl,
+      mimeType: detected.mime,
+      fileSizeBytes: typeof payload.bytes === 'number' ? payload.bytes : file.buffer.length,
+    };
   }
 
   async storeUploadedImage(file: UploadedImagePayload | undefined): Promise<UploadedMovieMediaDto> {
@@ -108,6 +204,11 @@ export class MovieMediaService {
       throw new BadRequestException(
         'Unsupported or invalid image file. Allowed types: JPEG, PNG, WebP, AVIF.',
       );
+    }
+
+    const cloudinaryCfg = this.getCloudinaryConfig();
+    if (cloudinaryCfg) {
+      return this.uploadToCloudinary(file, detected, cloudinaryCfg);
     }
 
     await mkdir(this.uploadRootDir, { recursive: true });
@@ -244,6 +345,35 @@ export class MovieMediaService {
           storageProvider: 'LOCAL_MANAGED',
           storageKey,
           mimeType,
+          fileSizeBytes: null,
+          altText,
+          displayOrder,
+          isPrimary: Boolean(item.isPrimary),
+        };
+      }
+
+      if (item.storageProvider === 'CLOUDINARY') {
+        if (item.mediaType === 'TRAILER') {
+          throw new BadRequestException('Trailers must reference a validated external HTTPS URL.');
+        }
+
+        const storageKey = item.storageKey?.trim() ?? '';
+        if (!SAFE_CLOUDINARY_KEY_REGEX.test(storageKey)) {
+          throw new BadRequestException('Invalid Cloudinary media storage key.');
+        }
+
+        const safeUrl = this.validateExternalUrl(item.url, 'image');
+        const parsed = new URL(safeUrl);
+        if (parsed.hostname.toLowerCase() !== 'res.cloudinary.com') {
+          throw new BadRequestException('Cloudinary media URL must use res.cloudinary.com.');
+        }
+
+        return {
+          mediaType: item.mediaType,
+          url: safeUrl,
+          storageProvider: 'CLOUDINARY',
+          storageKey,
+          mimeType: null,
           fileSizeBytes: null,
           altText,
           displayOrder,

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney } from '@scenovix/shared';
 import {
   ArrowRight,
   CalendarClock,
@@ -168,8 +169,8 @@ export default function CustomerAccountPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-sm font-bold">
-                      {item.currency} {item.totalAmount}
+                    <span className="font-mono text-sm font-bold tabular-nums">
+                      {formatMoney(item.totalAmount, item.currency)}
                     </span>
                     <Button type="button" size="xs" variant="outline" asChild>
                       <Link href={`/account/bookings/${item.id}`}>Details</Link>

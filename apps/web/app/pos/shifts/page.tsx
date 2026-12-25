@@ -1,6 +1,6 @@
 'use client';
 
-import { PermissionCode } from '@scenovix/shared';
+import { formatMoney, PermissionCode } from '@scenovix/shared';
 import { Clock, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -64,10 +64,11 @@ export default function PosShiftsPage() {
               <ShiftStatusBadge status={activeShift.status} />
             </div>
             <p className="text-xs text-zinc-300 tabular-nums">
-              Opening {activeShift.currency} {activeShift.openingCashBalance} · Cash Sales{' '}
-              {activeShift.currency} {activeShift.cashSalesTotal} · Expected Drawer{' '}
+              Opening {formatMoney(activeShift.openingCashBalance, activeShift.currency)} · Cash
+              Sales {formatMoney(activeShift.cashSalesTotal, activeShift.currency)} · Expected
+              Drawer{' '}
               <span className="font-semibold text-white">
-                {activeShift.currency} {activeShift.expectedCashInDrawer}
+                {formatMoney(activeShift.expectedCashInDrawer, activeShift.currency)}
               </span>
             </p>
           </div>
@@ -129,14 +130,14 @@ export default function PosShiftsPage() {
                     {new Date(shift.openedAt).toLocaleString()}
                   </td>
                   <td className="px-4 py-3 font-mono text-zinc-100 tabular-nums">
-                    {shift.currency} {shift.expectedCashInDrawer}
+                    {formatMoney(shift.expectedCashInDrawer, shift.currency)}
                   </td>
                   <td className="px-4 py-3 tabular-nums">
                     {shift.reconciliation ? (
                       <div className="space-y-1">
                         <span className="font-mono text-white">
-                          {shift.currency} {shift.reconciliation.actualCash} (Diff{' '}
-                          {shift.reconciliation.difference})
+                          {formatMoney(shift.reconciliation.actualCash, shift.currency)} (Diff{' '}
+                          {formatMoney(shift.reconciliation.difference, shift.currency)})
                         </span>
                         <div>
                           <ReconciliationStatusBadge status={shift.reconciliation.status} />

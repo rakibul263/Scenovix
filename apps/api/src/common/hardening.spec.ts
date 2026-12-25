@@ -26,9 +26,9 @@ describe('Phase 15 Production Configuration & Security Hardening', () => {
         DATABASE_URL: 'postgresql://user:pass@ep-demo.neon.tech/scenovix?sslmode=require',
         JWT_ACCESS_SECRET: 'a'.repeat(40),
         JWT_REFRESH_SECRET: 'b'.repeat(40),
-        PAYMENT_PROVIDER: 'sslcommerz',
+        PAYMENT_PROVIDER: 'stripe',
       }),
-    ).toThrow(/SSLCOMMERZ_STORE_ID|TICKET_QR_HMAC_SECRET/);
+    ).toThrow(/STRIPE_SECRET_KEY|TICKET_QR_HMAC_SECRET/);
 
     const validProd = validateBackendEnv({
       NODE_ENV: 'production',
@@ -38,9 +38,9 @@ describe('Phase 15 Production Configuration & Security Hardening', () => {
       JWT_REFRESH_SECRET: 'b'.repeat(40),
       TICKET_QR_HMAC_SECRET: 'c'.repeat(40),
       TICKET_QR_ENCRYPTION_SECRET: 'd'.repeat(40),
-      PAYMENT_PROVIDER: 'sslcommerz',
-      SSLCOMMERZ_STORE_ID: 'store_demo_123',
-      SSLCOMMERZ_STORE_PASSWORD: 'store_pass_secret',
+      PAYMENT_PROVIDER: 'stripe',
+      STRIPE_SECRET_KEY: 'sk_live_demo_12345',
+      STRIPE_WEBHOOK_SECRET: 'whsec_live_demo_secret',
     });
     expect(validProd.NODE_ENV).toBe('production');
   });
@@ -94,5 +94,39 @@ describe('Phase 15 Production Configuration & Security Hardening', () => {
     expect(() => media.validateExternalUrl('https://[fe80::1]/poster.jpg', 'image')).toThrow(
       BadRequestException,
     );
+
+    const validCloudinary = media.normalizeMediaItems([
+      {
+        mediaType: 'BANNER',
+        url: 'https://res.cloudinary.com/ldwnaslc/image/upload/v1700000000/scenovix/movies/banner-1.jpg',
+        storageProvider: 'CLOUDINARY',
+        storageKey: 'scenovix/movies/banner-1',
+        isPrimary: true,
+      },
+    ]);
+    expect(validCloudinary[0]?.storageProvider).toBe('CLOUDINARY');
+    expect(validCloudinary[0]?.storageKey).toBe('scenovix/movies/banner-1');
+
+    expect(() =>
+      media.normalizeMediaItems([
+        {
+          mediaType: 'BANNER',
+          url: 'https://evil.example.com/banner.jpg',
+          storageProvider: 'CLOUDINARY',
+          storageKey: 'scenovix/movies/banner-1',
+        },
+      ]),
+    ).toThrow(BadRequestException);
+
+    expect(() =>
+      media.normalizeMediaItems([
+        {
+          mediaType: 'BANNER',
+          url: 'https://res.cloudinary.com/ldwnaslc/image/upload/banner.jpg',
+          storageProvider: 'CLOUDINARY',
+          storageKey: '../etc/passwd',
+        },
+      ]),
+    ).toThrow(BadRequestException);
   });
 });

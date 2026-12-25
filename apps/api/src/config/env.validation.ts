@@ -47,11 +47,11 @@ export const backendEnvSchema = z
 
     // Phase 10 Booking & Payment Configuration
     NEXT_PUBLIC_APP_URL: z.string().url().optional(),
-    PAYMENT_PROVIDER: z.enum(['sslcommerz', 'sandbox_test', 'none']).optional(),
+    PAYMENT_PROVIDER: z.enum(['stripe', 'sandbox_test', 'none']).optional(),
     BOOKING_PENDING_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
-    SSLCOMMERZ_STORE_ID: z.string().optional(),
-    SSLCOMMERZ_STORE_PASSWORD: z.string().optional(),
-    SSLCOMMERZ_SANDBOX: z.enum(['true', 'false']).optional(),
+    STRIPE_SECRET_KEY: z.string().optional(),
+    STRIPE_PUBLISHABLE_KEY: z.string().optional(),
+    STRIPE_WEBHOOK_SECRET: z.string().optional(),
     SANDBOX_PAYMENT_WEBHOOK_SECRET: z.string().optional(),
 
     // Phase 12 Digital Ticket QR Cryptography (optional explicit overrides; otherwise derived)
@@ -61,8 +61,26 @@ export const backendEnvSchema = z
     // Phase 15-16 Background Workers & Storage Controls
     ENABLE_BACKGROUND_WORKERS: z.enum(['true', 'false']).optional(),
     MEDIA_UPLOAD_DIR: z.string().trim().optional(),
+    CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
+    CLOUDINARY_API_KEY: z.string().trim().optional(),
+    CLOUDINARY_API_SECRET: z.string().trim().optional(),
+    CLOUDINARY_UPLOAD_FOLDER: z.string().trim().optional(),
   })
   .superRefine((env, ctx) => {
+    const hasAnyCloudinary = Boolean(
+      env.CLOUDINARY_CLOUD_NAME || env.CLOUDINARY_API_KEY || env.CLOUDINARY_API_SECRET,
+    );
+    const hasAllCloudinary = Boolean(
+      env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET,
+    );
+    if (hasAnyCloudinary && !hasAllCloudinary) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['CLOUDINARY_CLOUD_NAME'],
+        message:
+          'CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET must all be set together.',
+      });
+    }
     const origins = env.CORS_ORIGIN.split(',').map((o) => o.trim());
     if (origins.includes('*')) {
       ctx.addIssue({
@@ -88,14 +106,14 @@ export const backendEnvSchema = z
         });
       }
       if (
-        env.PAYMENT_PROVIDER === 'sslcommerz' &&
-        (!env.SSLCOMMERZ_STORE_ID?.trim() || !env.SSLCOMMERZ_STORE_PASSWORD?.trim())
+        env.PAYMENT_PROVIDER === 'stripe' &&
+        (!env.STRIPE_SECRET_KEY?.trim() || !env.STRIPE_WEBHOOK_SECRET?.trim())
       ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ['SSLCOMMERZ_STORE_ID'],
+          path: ['STRIPE_SECRET_KEY'],
           message:
-            'SSLCOMMERZ_STORE_ID and SSLCOMMERZ_STORE_PASSWORD are required when PAYMENT_PROVIDER=sslcommerz in production.',
+            'STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are required when PAYMENT_PROVIDER=stripe in production.',
         });
       }
       if (!env.JWT_ACCESS_SECRET) {

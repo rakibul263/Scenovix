@@ -27,18 +27,30 @@ const cspDirectives = [
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: https: ${httpOrigin}`,
   "font-src 'self' data: https:",
-  `connect-src 'self' ${httpOrigin} ${wsOrigin} https://sandbox.sslcommerz.com https://securepay.sslcommerz.com`,
-  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://sandbox.sslcommerz.com https://securepay.sslcommerz.com",
+  `connect-src 'self' ${httpOrigin} ${wsOrigin} https://checkout.stripe.com https://api.stripe.com`,
+  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://checkout.stripe.com https://js.stripe.com",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self' https://sandbox.sslcommerz.com https://securepay.sslcommerz.com",
+  "form-action 'self' https://checkout.stripe.com",
 ];
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  compress: true,
   transpilePackages: ['@scenovix/shared', '@scenovix/ui'],
+  experimental: {
+    optimizePackageImports: ['lucide-react', '@scenovix/shared', 'framer-motion'],
+  },
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'res.cloudinary.com',
+      },
+    ],
+  },
   async headers() {
     const baseHeaders = [
       { key: 'X-Content-Type-Options', value: 'nosniff' },

@@ -3,12 +3,14 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsInt,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -157,4 +159,23 @@ export class UpdateEmployeeRolesDto {
   @ArrayMinSize(1)
   @IsString({ each: true })
   roleCodes!: string[];
+}
+
+export class ResetEmployeePasswordDto {
+  @IsString()
+  @MinLength(8, { message: 'Password must be at least 8 characters' })
+  @MaxLength(128, { message: 'Password must be at most 128 characters' })
+  @Matches(/^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).+$/, {
+    message: 'Password must include uppercase, lowercase, a number, and a special character.',
+  })
+  newPassword!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  revokeSessions?: boolean = true;
 }

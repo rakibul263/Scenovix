@@ -1,33 +1,33 @@
 import { Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import {
-    ConnectedSocket,
-    MessageBody,
-    type OnGatewayConnection,
-    type OnGatewayDisconnect,
-    type OnGatewayInit,
-    SubscribeMessage,
-    WebSocketGateway,
-    WebSocketServer,
+  ConnectedSocket,
+  MessageBody,
+  type OnGatewayConnection,
+  type OnGatewayDisconnect,
+  type OnGatewayInit,
+  SubscribeMessage,
+  WebSocketGateway,
+  WebSocketServer,
 } from '@nestjs/websockets';
 import {
-    wsGenericSubscribeRoomSchema,
-    wsHeartbeatSchema,
-    wsShowtimeRoomSchema,
-    wsSubscribeAdminSchema,
-    wsSubscribeBookingSchema,
-    wsSubscribeBranchSchema,
+  wsGenericSubscribeRoomSchema,
+  wsHeartbeatSchema,
+  wsShowtimeRoomSchema,
+  wsSubscribeAdminSchema,
+  wsSubscribeBookingSchema,
+  wsSubscribeBranchSchema,
 } from '@scenovix/shared';
 import type { Server, Socket } from 'socket.io';
 
 import type { AuthenticatedUserContext } from '../../common/interfaces/request-context.interface';
 import { SeatAvailabilityService } from '../inventory/seat-availability.service';
+import { REALTIME_NAMESPACES, RealtimeRoomBuilder, WORKSPACE_WS_CORS } from './realtime.constants';
 import { RealtimeAuthenticationService } from './realtime-authentication.service';
 import { RealtimeAuthorizationService } from './realtime-authorization.service';
 import { RealtimeConnectionRegistry } from './realtime-connection-registry.service';
 import { RealtimeEventPublisher } from './realtime-event-publisher.service';
 import { RealtimeRedisService } from './realtime-redis.service';
 import { RealtimeRoomManager } from './realtime-room-manager.service';
-import { REALTIME_NAMESPACES, RealtimeRoomBuilder, WORKSPACE_WS_CORS } from './realtime.constants';
 
 interface UnifiedSocketData {
   user?: AuthenticatedUserContext;
@@ -400,12 +400,30 @@ export class RealtimeGateway
     return { ok: true, left };
   }
 
-  // Reject any attempt by clients to forge trusted server domain events directly via sockets
+  // Reject any attempt by clients to forge trusted server domain events directly via sockets.
+  // Note: each event needs its own @SubscribeMessage handler — stacked decorators on one
+  // method overwrite each other's metadata, so only the last event name would be registered.
   @SubscribeMessage('payment.confirmed')
+  handleUntrustedPaymentConfirmed() {
+    return this.rejectUntrustedClientMutation();
+  }
+
   @SubscribeMessage('booking.confirmed')
+  handleUntrustedBookingConfirmed() {
+    return this.rejectUntrustedClientMutation();
+  }
+
   @SubscribeMessage('seat.sold')
+  handleUntrustedSeatSold() {
+    return this.rejectUntrustedClientMutation();
+  }
+
   @SubscribeMessage('ticket.checked_in')
-  handleUntrustedClientMutation() {
+  handleUntrustedTicketCheckedIn() {
+    return this.rejectUntrustedClientMutation();
+  }
+
+  private rejectUntrustedClientMutation() {
     return {
       ok: false,
       error: 'UNTRUSTED_CLIENT_COMMAND',

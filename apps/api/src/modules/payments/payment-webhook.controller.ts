@@ -40,11 +40,12 @@ export class PaymentWebhookController {
     @Param('provider') provider: string,
     @Body() body: Record<string, unknown>,
     @Headers() headers: Record<string, string | string[] | undefined>,
-    @Req() req: RequestWithAuth,
+    @Req() req: RequestWithAuth & { rawBody?: Buffer },
   ) {
     const result = await this.paymentService.processWebhook(provider, body ?? {}, headers, {
       ipAddress: req.ip,
       userAgent: req.get('user-agent'),
+      rawBody: req.rawBody,
     });
     return {
       success: true,
@@ -62,29 +63,15 @@ export class PaymentWebhookController {
     const query = new URLSearchParams();
     query.set('provider', provider);
 
-    const bookingId =
-      typeof params.bookingId === 'string'
-        ? params.bookingId
-        : typeof params.value_a === 'string'
-          ? params.value_a
-          : '';
-    const paymentId =
-      typeof params.paymentId === 'string'
-        ? params.paymentId
-        : typeof params.value_b === 'string'
-          ? params.value_b
-          : '';
+    const bookingId = typeof params.bookingId === 'string' ? params.bookingId : '';
+    const paymentId = typeof params.paymentId === 'string' ? params.paymentId : '';
     const providerReference =
-      typeof params.providerReference === 'string'
-        ? params.providerReference
-        : typeof params.tran_id === 'string'
-          ? params.tran_id
-          : '';
+      typeof params.providerReference === 'string' ? params.providerReference : '';
     const valId =
       typeof params.valId === 'string'
         ? params.valId
-        : typeof params.val_id === 'string'
-          ? params.val_id
+        : typeof params.session_id === 'string'
+          ? params.session_id
           : '';
     const outcome = typeof params.outcome === 'string' ? params.outcome : defaultOutcome;
 

@@ -21,6 +21,7 @@ import type {
 import {
   CreateEmployeeDto,
   ListEmployeesQueryDto,
+  ResetEmployeePasswordDto,
   UpdateEmployeeBranchAssignmentsDto,
   UpdateEmployeeDto,
   UpdateEmployeeRolesDto,
@@ -133,6 +134,24 @@ export class EmployeeManagementController {
     @Req() req: RequestWithAuth,
   ) {
     const data = await this.employeeService.updateEmployeeRoles(employeeId, dto, actor.id, {
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+    return {
+      success: true,
+      data,
+    };
+  }
+
+  @Permissions(PermissionCode.EmployeeUpdate)
+  @Patch(':employeeId/password')
+  async resetEmployeePassword(
+    @Param('employeeId', new ParseUUIDPipe()) employeeId: string,
+    @Body() dto: ResetEmployeePasswordDto,
+    @CurrentUser() actor: AuthenticatedUserContext,
+    @Req() req: RequestWithAuth,
+  ) {
+    const data = await this.employeeService.resetEmployeePassword(employeeId, dto, actor.id, {
       ipAddress: req.ip,
       userAgent: req.get('user-agent'),
     });

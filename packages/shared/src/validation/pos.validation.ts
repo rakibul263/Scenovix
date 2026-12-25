@@ -74,7 +74,7 @@ export const createPosSaleSchema = z.object({
   holdGroupId: z.string().uuid('Valid seat hold identifier is required.'),
   showtimeId: z.string().uuid('Valid showtime identifier is required.'),
   terminalId: z.string().uuid('Valid terminal identifier is required.'),
-  paymentMethod: z.enum(['CASH', 'CARD', 'BKASH', 'NAGAD', 'STRIPE', 'SSLCOMMERZ', 'OTHER']),
+  paymentMethod: z.enum(['CASH', 'CARD', 'BKASH', 'NAGAD', 'STRIPE', 'OTHER']),
   amountTendered: z
     .string()
     .trim()
@@ -116,9 +116,7 @@ export const listPosSalesQuerySchema = z.object({
       'FAILED',
     ])
     .optional(),
-  paymentMethod: z
-    .enum(['CASH', 'CARD', 'BKASH', 'NAGAD', 'STRIPE', 'SSLCOMMERZ', 'OTHER'])
-    .optional(),
+  paymentMethod: z.enum(['CASH', 'CARD', 'BKASH', 'NAGAD', 'STRIPE', 'OTHER']).optional(),
   channel: z.enum(['ONLINE', 'POS']).optional(),
   fromDate: z
     .string()

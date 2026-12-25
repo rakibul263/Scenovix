@@ -20,7 +20,11 @@ export const MOVIE_MEDIA_TYPE_VALUES = [
   'STILL',
 ] as const;
 
-export const MOVIE_MEDIA_STORAGE_PROVIDER_VALUES = ['LOCAL_MANAGED', 'EXTERNAL_URL'] as const;
+export const MOVIE_MEDIA_STORAGE_PROVIDER_VALUES = [
+  'LOCAL_MANAGED',
+  'CLOUDINARY',
+  'EXTERNAL_URL',
+] as const;
 
 export const CAST_CREDIT_TYPE_VALUES = ['CAST', 'CREW'] as const;
 

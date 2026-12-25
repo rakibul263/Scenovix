@@ -22,7 +22,6 @@ import {
   seatHolds,
   showtimes,
   showtimeSeats,
-  sql,
 } from '@scenovix/database';
 import {
   type CastCreditTypeValue,
@@ -536,116 +535,121 @@ export class PublicCatalogueService {
   }
 
   async listPublicShowtimes(query: ListPublicShowtimesQueryDto): Promise<PublicShowtimeDto[]> {
-    const db = this.databaseService.getClient();
-    const nowRes = await db.execute<{ db_now: string | Date }>(sql`SELECT NOW() AS db_now`);
-    const dbNow = nowRes.rows?.[0]?.db_now ? new Date(nowRes.rows[0].db_now) : new Date();
+    const cacheKey = `public:showtimes:${query.movieId ?? 'all'}:${query.branchId ?? 'all'}:${query.date ?? 'all'}:${query.language ?? 'all'}`;
+    return this.catalogueCache.getOrSet(
+      cacheKey,
+      async () => {
+        const db = this.databaseService.getClient();
+        const dbNow = new Date();
 
-    const filters = [
-      inArray(showtimes.status, PUBLIC_BOOKABLE_SHOWTIME_STATUSES),
-      inArray(movies.status, PUBLIC_ELIGIBLE_MOVIE_STATUSES),
-      eq(branches.status, 'ACTIVE'),
-      eq(cinemas.status, 'ACTIVE'),
-      eq(screens.status, 'ACTIVE'),
-      eq(movieBranches.isAvailable, true),
-      eq(movieBranches.branchStatus, 'PUBLISHED'),
-    ];
+        const filters = [
+          inArray(showtimes.status, PUBLIC_BOOKABLE_SHOWTIME_STATUSES),
+          inArray(movies.status, PUBLIC_ELIGIBLE_MOVIE_STATUSES),
+          eq(branches.status, 'ACTIVE'),
+          eq(cinemas.status, 'ACTIVE'),
+          eq(screens.status, 'ACTIVE'),
+          eq(movieBranches.isAvailable, true),
+          eq(movieBranches.branchStatus, 'PUBLISHED'),
+        ];
 
-    if (query.movieId) {
-      filters.push(eq(showtimes.movieId, query.movieId));
-    }
-    if (query.branchId) {
-      filters.push(eq(showtimes.branchId, query.branchId));
-    }
-    if (query.language?.trim()) {
-      filters.push(ilike(showtimes.language, `%${query.language.trim()}%`));
-    }
+        if (query.movieId) {
+          filters.push(eq(showtimes.movieId, query.movieId));
+        }
+        if (query.branchId) {
+          filters.push(eq(showtimes.branchId, query.branchId));
+        }
+        if (query.language?.trim()) {
+          filters.push(ilike(showtimes.language, `%${query.language.trim()}%`));
+        }
 
-    const rows = await db
-      .select({
-        showtime: showtimes,
-        branchName: branches.name,
-        branchSlug: branches.slug,
-        branchCity: branches.city,
-        branchTimezone: branches.timezone,
-        cinemaId: cinemas.id,
-        cinemaName: cinemas.name,
-        screenName: screens.name,
-        screenType: screens.screenType,
-        layoutTotalCapacity: screenLayoutVersions.totalCapacity,
-      })
-      .from(showtimes)
-      .innerJoin(movies, eq(movies.id, showtimes.movieId))
-      .innerJoin(branches, eq(branches.id, showtimes.branchId))
-      .innerJoin(screens, eq(screens.id, showtimes.screenId))
-      .innerJoin(cinemas, eq(cinemas.id, screens.cinemaId))
-      .innerJoin(
-        movieBranches,
-        and(
-          eq(movieBranches.movieId, showtimes.movieId),
-          eq(movieBranches.branchId, showtimes.branchId),
-        ),
-      )
-      .innerJoin(screenLayoutVersions, eq(screenLayoutVersions.id, showtimes.layoutVersionId))
-      .where(and(...filters))
-      .orderBy(asc(showtimes.startTime));
+        const rows = await db
+          .select({
+            showtime: showtimes,
+            branchName: branches.name,
+            branchSlug: branches.slug,
+            branchCity: branches.city,
+            branchTimezone: branches.timezone,
+            cinemaId: cinemas.id,
+            cinemaName: cinemas.name,
+            screenName: screens.name,
+            screenType: screens.screenType,
+            layoutTotalCapacity: screenLayoutVersions.totalCapacity,
+          })
+          .from(showtimes)
+          .innerJoin(movies, eq(movies.id, showtimes.movieId))
+          .innerJoin(branches, eq(branches.id, showtimes.branchId))
+          .innerJoin(screens, eq(screens.id, showtimes.screenId))
+          .innerJoin(cinemas, eq(cinemas.id, screens.cinemaId))
+          .innerJoin(
+            movieBranches,
+            and(
+              eq(movieBranches.movieId, showtimes.movieId),
+              eq(movieBranches.branchId, showtimes.branchId),
+            ),
+          )
+          .innerJoin(screenLayoutVersions, eq(screenLayoutVersions.id, showtimes.layoutVersionId))
+          .where(and(...filters))
+          .orderBy(asc(showtimes.startTime));
 
-    const eligibleRows = rows.filter((row) => {
-      if (row.showtime.endTime <= dbNow) {
-        return false;
-      }
-      if (row.showtime.status === 'PUBLISHED' && row.showtime.startTime <= dbNow) {
-        return false;
-      }
-      return true;
-    });
+        const eligibleRows = rows.filter((row) => {
+          if (row.showtime.endTime <= dbNow) {
+            return false;
+          }
+          if (row.showtime.status === 'PUBLISHED' && row.showtime.startTime <= dbNow) {
+            return false;
+          }
+          return true;
+        });
 
-    const showtimeIds = eligibleRows.map((r) => r.showtime.id);
-    const liveAvailabilityMap = await this.computeLiveAvailableSeatCounts(showtimeIds, dbNow);
+        const showtimeIds = eligibleRows.map((r) => r.showtime.id);
+        const liveAvailabilityMap = await this.computeLiveAvailableSeatCounts(showtimeIds, dbNow);
 
-    const mapped = eligibleRows.map((row) => {
-      const localStart = utcToBranchLocalParts(row.showtime.startTime, row.branchTimezone);
-      const localEnd = utcToBranchLocalParts(row.showtime.endTime, row.branchTimezone);
-      const liveAvailable = liveAvailabilityMap.get(row.showtime.id);
-      return {
-        id: row.showtime.id,
-        movieId: row.showtime.movieId,
-        branchId: row.showtime.branchId,
-        branchName: row.branchName,
-        branchSlug: row.branchSlug,
-        branchCity: row.branchCity,
-        branchTimezone: row.branchTimezone,
-        cinemaId: row.cinemaId,
-        cinemaName: row.cinemaName,
-        screenId: row.showtime.screenId,
-        screenName: row.screenName,
-        screenType: row.screenType,
-        layoutVersionId: row.showtime.layoutVersionId,
-        layoutTotalCapacity: row.layoutTotalCapacity,
-        startTime: row.showtime.startTime.toISOString(),
-        endTime: row.showtime.endTime.toISOString(),
-        localDate: localStart.localDate,
-        localStartTime: localStart.localTime,
-        localEndTime: localEnd.localTime,
-        language: row.showtime.language,
-        subtitleLanguage: row.showtime.subtitleLanguage ?? null,
-        basePrice: row.showtime.basePrice ?? null,
-        pricingCurrency: row.showtime.pricingCurrency ?? null,
-        status: row.showtime.status as ShowtimeStatusValue,
-        ...(liveAvailable !== undefined ? { availableSeats: liveAvailable } : {}),
-      };
-    });
+        const mapped = eligibleRows.map((row) => {
+          const localStart = utcToBranchLocalParts(row.showtime.startTime, row.branchTimezone);
+          const localEnd = utcToBranchLocalParts(row.showtime.endTime, row.branchTimezone);
+          const liveAvailable = liveAvailabilityMap.get(row.showtime.id);
+          return {
+            id: row.showtime.id,
+            movieId: row.showtime.movieId,
+            branchId: row.showtime.branchId,
+            branchName: row.branchName,
+            branchSlug: row.branchSlug,
+            branchCity: row.branchCity,
+            branchTimezone: row.branchTimezone,
+            cinemaId: row.cinemaId,
+            cinemaName: row.cinemaName,
+            screenId: row.showtime.screenId,
+            screenName: row.screenName,
+            screenType: row.screenType,
+            layoutVersionId: row.showtime.layoutVersionId,
+            layoutTotalCapacity: row.layoutTotalCapacity,
+            startTime: row.showtime.startTime.toISOString(),
+            endTime: row.showtime.endTime.toISOString(),
+            localDate: localStart.localDate,
+            localStartTime: localStart.localTime,
+            localEndTime: localEnd.localTime,
+            language: row.showtime.language,
+            subtitleLanguage: row.showtime.subtitleLanguage ?? null,
+            basePrice: row.showtime.basePrice ?? null,
+            pricingCurrency: row.showtime.pricingCurrency ?? null,
+            status: row.showtime.status as ShowtimeStatusValue,
+            ...(liveAvailable !== undefined ? { availableSeats: liveAvailable } : {}),
+          };
+        });
 
-    if (query.date) {
-      return mapped.filter((item) => item.localDate === query.date);
-    }
+        if (query.date) {
+          return mapped.filter((item) => item.localDate === query.date);
+        }
 
-    return mapped;
+        return mapped;
+      },
+      10_000,
+    );
   }
 
   async getPublicShowtimeDetail(showtimeId: string): Promise<PublicShowtimeDetailDto> {
     const db = this.databaseService.getClient();
-    const nowRes = await db.execute<{ db_now: string | Date }>(sql`SELECT NOW() AS db_now`);
-    const dbNow = nowRes.rows?.[0]?.db_now ? new Date(nowRes.rows[0].db_now) : new Date();
+    const dbNow = new Date();
 
     const [row] = await db
       .select({

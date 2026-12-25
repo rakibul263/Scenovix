@@ -596,6 +596,35 @@ describe('Phase 4 Super Admin Control Center & Dynamic Branch Management (e2e)',
       .expect(200);
     expect(roleRes.body.data.roles).toContain(RoleCode.BranchSupervisor);
 
+    // Super Admin changes branch employee password without requiring old password
+    const resetPwdRes = await request(app.getHttpServer())
+      .patch(`/api/v1/admin/employees/${employeeId}/password`)
+      .set('Authorization', `Bearer ${superAdminAccessToken}`)
+      .send({
+        newPassword: 'RotatedByAdmin!99',
+        reason: 'Super Admin password reset without old password',
+        revokeSessions: true,
+      })
+      .expect(200);
+    expect(resetPwdRes.body.data.sessionsRevoked).toBe(true);
+
+    // Prior session token and old password are now invalid; new password works immediately
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/employee/me')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/employee/login')
+      .send({ identifier: 'tariq.pos@scenovix.local', password: 'NewStaffPassword!1' })
+      .expect(401);
+
+    const rotatedLoginRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/employee/login')
+      .send({ identifier: 'tariq.pos@scenovix.local', password: 'RotatedByAdmin!99' })
+      .expect(200);
+    const rotatedStaffToken = rotatedLoginRes.body.data.accessToken as string;
+
     // Deactivate employee -> revokes sessions immediately
     await request(app.getHttpServer())
       .patch(`/api/v1/admin/employees/${employeeId}/status`)
@@ -605,7 +634,7 @@ describe('Phase 4 Super Admin Control Center & Dynamic Branch Management (e2e)',
 
     await request(app.getHttpServer())
       .get('/api/v1/auth/employee/me')
-      .set('Authorization', `Bearer ${staffToken}`)
+      .set('Authorization', `Bearer ${rotatedStaffToken}`)
       .expect(401);
   });
 

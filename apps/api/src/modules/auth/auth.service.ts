@@ -326,25 +326,25 @@ export class AuthService {
       userAgent: meta.userAgent,
     });
 
-    await db.update(users).set({ lastLoginAt: now }).where(eq(users.id, record.id));
-
-    const access = await this.jwtTokenService.signAccessToken({
-      userId: record.id,
-      sessionId: session.sessionId,
-      tokenVersion: record.tokenVersion,
-    });
+    const [, access] = await Promise.all([
+      db.update(users).set({ lastLoginAt: now }).where(eq(users.id, record.id)),
+      this.jwtTokenService.signAccessToken({
+        userId: record.id,
+        sessionId: session.sessionId,
+        tokenVersion: record.tokenVersion,
+      }),
+      this.auditService.record({
+        actorUserId: record.id,
+        action: 'LOGIN_SUCCESS',
+        resourceType: 'session',
+        resourceId: session.sessionId,
+        afterState: { portal },
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      }),
+    ]);
 
     userContext.sessionId = session.sessionId;
-
-    await this.auditService.record({
-      actorUserId: record.id,
-      action: 'LOGIN_SUCCESS',
-      resourceType: 'session',
-      resourceId: session.sessionId,
-      afterState: { portal },
-      ipAddress: meta.ipAddress,
-      userAgent: meta.userAgent,
-    });
 
     return {
       response: {

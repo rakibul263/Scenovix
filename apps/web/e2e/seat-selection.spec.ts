@@ -722,9 +722,9 @@ test.describe('Phase 9: Interactive Seat Map, Seat Hold Workflow & Viewing Persp
     await page.getByRole('button', { name: /Seat L-A1/ }).click();
     await expect(page.getByText('You can select up to 3 seats per booking.')).toBeVisible();
 
-    // Deselect L-B2 so we hold C-C1 (VIP $22) + C-C5 (Regular $16) = $38.00
+    // Deselect L-B2 so we hold C-C1 (VIP ৳22) + C-C5 (Regular ৳16) = ৳38
     await page.getByRole('button', { name: /Seat L-B2/ }).click();
-    await expect(page.getByText('USD 38.00').first()).toBeVisible();
+    await expect(page.getByText('৳38').first()).toBeVisible();
 
     // 6. Submit temporary seat hold & verify Idempotency-Key + active hold state + zero localStorage
     await page.getByRole('button', { name: 'Hold 2 Seats Temporarily' }).click();

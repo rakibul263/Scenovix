@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney } from '@scenovix/shared';
 import {
   Activity,
   Building2,
@@ -138,7 +139,7 @@ export function DashboardOverviewView() {
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-bold">
-                  {overview.stats.currency} {overview.stats.totalRevenue}
+                  {formatMoney(overview.stats.totalRevenue, overview.stats.currency)}
                 </p>
                 <p className="text-muted-foreground mt-1 text-xs">
                   {overview.stats.totalBookings} bookings · {overview.stats.totalTicketsSold}{' '}
@@ -303,7 +304,7 @@ export function DashboardOverviewView() {
                         <TableCell className="text-right font-mono">{row.showtimeCount}</TableCell>
                         <TableCell className="text-right font-mono">{row.bookingCount}</TableCell>
                         <TableCell className="text-right font-mono">
-                          {row.currency} {row.revenue}
+                          {formatMoney(row.revenue, row.currency)}
                         </TableCell>
                       </TableRow>
                     ))}

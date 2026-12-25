@@ -2,6 +2,7 @@
 
 import {
   formatMinorUnitsToDecimal,
+  formatMoney,
   parseDecimalToMinorUnits,
   PermissionCode,
   subtractMinorUnits,
@@ -109,7 +110,7 @@ export default function PosShiftDetailPage() {
       setActionSuccess(
         closed.reconciliation?.status === 'BALANCED'
           ? 'Shift closed and auto-reconciled with zero variance.'
-          : `Shift closed with variance (${closed.currency} ${closed.reconciliation?.difference}). Sent for supervisor approval.`,
+          : `Shift closed with variance (${formatMoney(closed.reconciliation?.difference ?? '0', closed.currency)}). Sent for supervisor approval.`,
       );
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to close shift.');
@@ -179,30 +180,31 @@ export default function PosShiftDetailPage() {
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
           <p className="text-xs text-zinc-400">Opening Float</p>
           <p className="mt-1 font-mono text-xl font-bold text-white">
-            {shift.currency} {shift.openingCashBalance}
+            {formatMoney(shift.openingCashBalance, shift.currency)}
           </p>
         </div>
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
           <p className="text-xs text-zinc-400">Cash Sales / Cash Refunds</p>
           <p className="mt-1 font-mono text-xl font-bold text-emerald-300">
-            +{shift.cashSalesTotal} / -{shift.cashRefundsTotal}
+            +{formatMoney(shift.cashSalesTotal, shift.currency)} / -
+            {formatMoney(shift.cashRefundsTotal, shift.currency)}
           </p>
         </div>
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
           <p className="text-xs text-zinc-400">Non-Cash (Card + MFS + Other)</p>
           <p className="mt-1 font-mono text-xl font-bold text-zinc-200">
-            {shift.currency}{' '}
-            {(
+            {formatMoney(
               Number(shift.cardSalesTotal) +
-              Number(shift.mobileSalesTotal) +
-              Number(shift.otherSalesTotal)
-            ).toFixed(2)}
+                Number(shift.mobileSalesTotal) +
+                Number(shift.otherSalesTotal),
+              shift.currency,
+            )}
           </p>
         </div>
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
           <p className="text-xs text-zinc-400">Expected Cash in Drawer</p>
           <p className="mt-1 font-mono text-xl font-bold text-sky-300">
-            {shift.currency} {shift.expectedCashInDrawer}
+            {formatMoney(shift.expectedCashInDrawer, shift.currency)}
           </p>
         </div>
       </div>
@@ -229,7 +231,7 @@ export default function PosShiftDetailPage() {
                     <span className="ml-2 text-zinc-400">{adj.reason}</span>
                   </div>
                   <span className="font-mono text-zinc-200">
-                    {adj.currency} {adj.signedAmount}
+                    {formatMoney(adj.signedAmount, adj.currency)}
                   </span>
                 </div>
               ))}
@@ -301,7 +303,7 @@ export default function PosShiftDetailPage() {
                 <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-xs">
                   <span>Estimated Variance ({liveVariancePreview.status}):</span>
                   <span className="font-mono font-bold text-white">
-                    {shift.currency} {liveVariancePreview.formatted}
+                    {formatMoney(liveVariancePreview.formatted, shift.currency)}
                   </span>
                 </div>
               )}
@@ -332,19 +334,19 @@ export default function PosShiftDetailPage() {
                 <div className="flex justify-between">
                   <span className="text-zinc-400">Expected Cash</span>
                   <span className="font-mono text-white">
-                    {shift.currency} {shift.reconciliation.expectedCash}
+                    {formatMoney(shift.reconciliation.expectedCash, shift.currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-zinc-400">Actual Cash Counted</span>
                   <span className="font-mono text-white">
-                    {shift.currency} {shift.reconciliation.actualCash}
+                    {formatMoney(shift.reconciliation.actualCash, shift.currency)}
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-zinc-800 pt-2 font-semibold">
                   <span>Variance</span>
                   <span className="font-mono text-white">
-                    {shift.currency} {shift.reconciliation.difference}
+                    {formatMoney(shift.reconciliation.difference, shift.currency)}
                   </span>
                 </div>
               </div>

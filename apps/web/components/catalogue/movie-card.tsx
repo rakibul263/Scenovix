@@ -1,7 +1,6 @@
 'use client';
 
 import type { PublicMovieSummaryDto } from '@scenovix/shared';
-import { motion, useReducedMotion } from 'framer-motion';
 import { Building2, CalendarClock, Clock, Globe2 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -17,63 +16,59 @@ export function MovieCard({
   movie: PublicMovieSummaryDto;
   selectedBranchId?: string;
 }) {
-  const prefersReducedMotion = useReducedMotion();
   const branchQuery = selectedBranchId ? `?branch=${encodeURIComponent(selectedBranchId)}` : '';
   const detailsHref = `/movies/${movie.slug}${branchQuery}`;
   const showtimesHref = `/movies/${movie.slug}${branchQuery}#showtimes`;
   const hasBookableShowtimes = movie.upcomingShowtimeCount > 0 && movie.status !== 'COMING_SOON';
 
   return (
-    <motion.article
-      whileHover={prefersReducedMotion ? undefined : { y: -4 }}
-      transition={{ duration: 0.18, ease: 'easeOut' }}
-      className="border-border/80 bg-card/75 hover:border-primary/60 flex h-full flex-col overflow-hidden rounded-xl border transition-colors"
-    >
+    <article className="group bg-card flex h-full flex-col overflow-hidden rounded-xl border border-white/[0.08] transition-[border-color,background-color] duration-200 hover:border-white/20 hover:bg-[#13131b]">
       <Link
         href={detailsHref}
-        className="focus-visible:ring-ring relative block focus-visible:ring-2 focus-visible:outline-none"
+        className="focus-visible:ring-ring relative block overflow-hidden focus-visible:ring-2 focus-visible:outline-none"
       >
         <MoviePoster
           src={movie.posterUrl}
           alt={`${movie.title} poster`}
-          className="aspect-[2/3] w-full rounded-none border-0 border-b"
+          className="aspect-[2/3] w-full rounded-none border-0 border-b border-white/[0.07] transition-transform duration-300 ease-out group-hover:scale-[1.03]"
         />
-        <div className="absolute top-2.5 left-2.5">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/70 to-transparent" />
+        <div className="absolute top-3 left-3">
           <MovieStatusBadge status={movie.status} />
         </div>
         {movie.ageRating ? (
-          <div className="bg-background/90 border-border/80 absolute top-2.5 right-2.5 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold">
+          <div className="absolute top-3 right-3 rounded border border-white/15 bg-black/75 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-200 backdrop-blur-sm">
             {movie.ageRating}
           </div>
         ) : null}
       </Link>
 
-      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-        <div className="space-y-2">
-          <h3 className="line-clamp-2 text-base font-bold tracking-tight">
+      <div className="flex flex-1 flex-col justify-between gap-4 p-4">
+        <div className="space-y-2.5">
+          <h3 className="line-clamp-2 text-base font-semibold tracking-tight text-white">
             <Link
               href={detailsHref}
-              className="hover:text-primary focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+              className="hover:text-primary focus-visible:ring-ring rounded transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >
               {movie.title}
             </Link>
           </h3>
 
-          <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-xs">
-            <span className="inline-flex items-center gap-1">
+          <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-xs tabular-nums">
+            <span className="inline-flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
               {movie.durationMinutes} min
             </span>
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1.5">
               <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
               {movie.language}
             </span>
           </div>
 
           {movie.genres.length > 0 ? (
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-1.5">
               {movie.genres.slice(0, 3).map((genre) => (
-                <Badge key={genre.id} variant="secondary" className="text-[10px]">
+                <Badge key={genre.id} variant="secondary" className="text-[11px] font-normal">
                   {genre.name}
                 </Badge>
               ))}
@@ -82,8 +77,8 @@ export function MovieCard({
         </div>
 
         <div className="space-y-3">
-          <div className="border-border/60 text-muted-foreground flex items-center justify-between border-t pt-2.5 text-xs">
-            <span className="inline-flex items-center gap-1">
+          <div className="text-muted-foreground flex items-center justify-between border-t border-white/[0.06] pt-3 text-xs tabular-nums">
+            <span className="inline-flex items-center gap-1.5">
               <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
               {movie.availableBranchCount}{' '}
               {movie.availableBranchCount === 1 ? 'branch' : 'branches'}
@@ -92,11 +87,11 @@ export function MovieCard({
           </div>
 
           <div className="flex items-center gap-2">
-            <Button type="button" size="xs" variant="outline" className="flex-1" asChild>
-              <Link href={detailsHref}>View Details</Link>
+            <Button type="button" size="sm" variant="outline" className="flex-1" asChild>
+              <Link href={detailsHref}>Details</Link>
             </Button>
             {hasBookableShowtimes ? (
-              <Button type="button" size="xs" className="flex-1" asChild>
+              <Button type="button" size="sm" className="flex-1" asChild>
                 <Link href={showtimesHref}>
                   <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
                   Showtimes
@@ -106,6 +101,6 @@ export function MovieCard({
           </div>
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }

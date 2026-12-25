@@ -1,6 +1,6 @@
 'use client';
 
-import type { BookingStatusValue } from '@scenovix/shared';
+import { type BookingStatusValue, formatMoney } from '@scenovix/shared';
 import { ArrowRight, CalendarClock, MapPin, Ticket } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -132,7 +132,7 @@ export default function CustomerBookingsHistoryPage() {
 
                   <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
                     <p className="font-mono text-base font-bold">
-                      {booking.currency} {booking.totalAmount}
+                      {formatMoney(booking.totalAmount, booking.currency)}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {booking.status === 'PENDING' ? (

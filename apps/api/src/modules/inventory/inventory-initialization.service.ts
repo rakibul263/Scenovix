@@ -166,7 +166,7 @@ export class InventoryInitializationService {
           .orderBy(desc(ticketPricingRules.priority)),
       ]);
 
-    const currency = showtimeRow.pricingCurrency ?? branchRow?.currency ?? 'USD';
+    const currency = showtimeRow.pricingCurrency ?? branchRow?.currency ?? 'BDT';
     const existingSeatIds = new Set(existingInventoryRows.map((r) => r.seatId));
 
     const sellableRows = seatJoinRows.filter(
