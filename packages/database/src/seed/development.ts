@@ -1393,64 +1393,119 @@ export async function runDevelopmentSeed(): Promise<void> {
         );
     }
 
-    // 9. Ensure every NOW_SHOWING movie has upcoming PUBLISHED showtimes in BDT
+    // 9. Ensure every NOW_SHOWING movie has upcoming PUBLISHED showtimes across BOTH branches in BDT
     const now = new Date();
-    const upcomingShowtimes = await tx.select().from(showtimes).where(gt(showtimes.startTime, now));
+    const minFutureBuffer = new Date(now.getTime() + 45 * 60_000);
+    const upcomingShowtimes = await tx
+      .select()
+      .from(showtimes)
+      .where(gt(showtimes.turnaroundEndsAt, now));
 
+    // Staggered 3.5h slots (UTC 06:00=12:00 BD, 09:30=15:30 BD, 13:00=19:00 BD, 16:30=22:30 BD)
+    // guarantee zero screen overlap for up to 148m movies + 25m turnaround.
     const showtimePlans = [
+      // Branch 01 (Bashundhara Cineplex) — All 5 Now Showing movies
       {
         slug: 'orbital-horizon',
         branchId: branch01.id,
         screen: b1Screen1,
         dayOffset: 1,
-        utcHour: 9,
+        utcHour: 6,
+        utcMinute: 0,
         basePrice: '400.00',
-        preset: 'Bashundhara Matinee IMAX',
-      },
-      {
-        slug: 'the-midnight-projectionist',
-        branchId: branch02.id,
-        screen: b2Screen1,
-        dayOffset: 1,
-        utcHour: 9,
-        basePrice: '400.00',
-        preset: 'Banani Dolby Matinee',
+        preset: 'Bashundhara Noon IMAX',
       },
       {
         slug: 'dhaka-express',
         branchId: branch01.id,
         screen: b1Screen1,
         dayOffset: 1,
+        utcHour: 9,
+        utcMinute: 30,
+        basePrice: '450.00',
+        preset: 'Bashundhara Matinee IMAX',
+      },
+      {
+        slug: 'monsoon-kingdom',
+        branchId: branch01.id,
+        screen: b1Screen1,
+        dayOffset: 1,
         utcHour: 13,
+        utcMinute: 0,
         basePrice: '450.00',
         preset: 'Bashundhara Prime Evening',
+      },
+      {
+        slug: 'velvet-vault',
+        branchId: branch01.id,
+        screen: b1Screen1,
+        dayOffset: 1,
+        utcHour: 16,
+        utcMinute: 30,
+        basePrice: '500.00',
+        preset: 'Bashundhara Late Gold',
+      },
+      {
+        slug: 'the-midnight-projectionist',
+        branchId: branch01.id,
+        screen: b1Screen1,
+        dayOffset: 2,
+        utcHour: 9,
+        utcMinute: 30,
+        basePrice: '400.00',
+        preset: 'Bashundhara Classic Matinee',
+      },
+
+      // Branch 02 (Banani Multiplex) — All 5 Now Showing movies
+      {
+        slug: 'the-midnight-projectionist',
+        branchId: branch02.id,
+        screen: b2Screen1,
+        dayOffset: 1,
+        utcHour: 6,
+        utcMinute: 0,
+        basePrice: '400.00',
+        preset: 'Banani Dolby Noon',
       },
       {
         slug: 'monsoon-kingdom',
         branchId: branch02.id,
         screen: b2Screen1,
         dayOffset: 1,
-        utcHour: 13,
+        utcHour: 9,
+        utcMinute: 30,
         basePrice: '450.00',
-        preset: 'Banani Dolby Prime Evening',
+        preset: 'Banani Dolby Matinee',
       },
       {
-        slug: 'velvet-vault',
-        branchId: branch01.id,
-        screen: b1Screen1,
-        dayOffset: 2,
-        utcHour: 11,
-        basePrice: '500.00',
-        preset: 'Bashundhara Weekend Gold',
+        slug: 'orbital-horizon',
+        branchId: branch02.id,
+        screen: b2Screen1,
+        dayOffset: 1,
+        utcHour: 13,
+        utcMinute: 0,
+        basePrice: '450.00',
+        preset: 'Banani Dolby Prime Evening',
       },
       {
         slug: 'dhaka-express',
         branchId: branch02.id,
         screen: b2Screen1,
-        dayOffset: 2,
-        utcHour: 11,
+        dayOffset: 1,
+        utcHour: 16,
+        utcMinute: 30,
         basePrice: '450.00',
-        preset: 'Banani Evening Thriller',
+        preset: 'Banani Night Express',
+      },
+      {
+        slug: 'velvet-vault',
+        branchId: branch02.id,
+        screen: b2Screen1,
+        dayOffset: 2,
+        utcHour: 9,
+        utcMinute: 30,
+        basePrice: '500.00',
+        preset: 'Banani Lounge Gold',
       },
     ];
 
@@ -1462,15 +1517,17 @@ export async function runDevelopmentSeed(): Promise<void> {
       if (!m) continue;
 
       const alreadyScheduled = upcomingShowtimes.some(
-        (st) => st.movieId === m.id && st.branchId === plan.branchId,
+        (st) =>
+          st.movieId === m.id && st.branchId === plan.branchId && st.startTime > minFutureBuffer,
       );
       if (alreadyScheduled) continue;
 
       const slotStart = new Date(now.getTime() + plan.dayOffset * 24 * 60 * 60 * 1000);
-      slotStart.setUTCHours(plan.utcHour, 0, 0, 0);
+      slotStart.setUTCHours(plan.utcHour, plan.utcMinute, 0, 0);
 
-      // Shift by 3h steps if another showtime already occupies that window on the same screen
+      // Advance past any existing overlapping showtime on this screen
       while (
+        slotStart <= minFutureBuffer ||
         upcomingShowtimes.some(
           (st) =>
             st.screenId === plan.screen.screenId &&

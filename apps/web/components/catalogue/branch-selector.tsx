@@ -58,7 +58,8 @@ export function BranchSelector({
         aria-expanded={open}
         onClick={() => setOpen(true)}
         className={cn(
-          'border-border/80 bg-card/70 hover:bg-accent/70 max-w-full justify-between gap-2 text-xs font-medium',
+          'border-border/80 bg-card/70 hover:bg-accent/70 shrink-0 justify-between gap-2 text-xs font-medium whitespace-nowrap',
+          !compact && 'max-w-[165px] xl:max-w-[205px]',
           className,
         )}
       >
