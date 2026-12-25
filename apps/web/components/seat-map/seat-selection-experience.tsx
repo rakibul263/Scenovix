@@ -2,7 +2,6 @@
 
 import {
   type BookingPriceBreakdownDto,
-  type CustomerSeatVisualState,
   formatMoney,
   type RealtimeSeatUpdatePayloadDto,
   type SeatHoldGroupDto,
@@ -52,11 +51,11 @@ import { isValidUuid } from '@/lib/navigation-security';
 import { useAuth } from '@/providers/auth-provider';
 
 import { findBestAvailableSeatBlock } from './best-seat-finder';
-import { SeatMap } from './seat-map';
 import { buildSeatLookupAndOrderedIds } from './seat-map-adapter';
 import { SeatMapError, SeatMapLoading } from './seat-map-states';
 import { SeatViewingPerspective } from './seat-viewing-perspective';
 import { SelectedSeatSummary } from './selected-seat-summary';
+import type { Theater3DViewMode } from './theater-3d-canvas';
 
 function generateIdemKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -80,7 +79,7 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
   const [promoBreakdown, setPromoBreakdown] = useState<BookingPriceBreakdownDto | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [show3DStage, setShow3DStage] = useState(true);
+  const [threeDViewMode, setThreeDViewMode] = useState<Theater3DViewMode>('overview');
   const [serverTimeOffsetMs, setServerTimeOffsetMs] = useState(0);
 
   const holdIdemKeyRef = useRef<string>(generateIdemKey());
@@ -198,16 +197,6 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
       myHeldSeatIds,
     });
   }, [myHeldSeatIds, seatMapQuery.data, selectedSeatIdSet]);
-
-  const seatStateById = useMemo(() => {
-    const map = new Map<string, CustomerSeatVisualState>();
-    if (adapted) {
-      for (const [id, entry] of adapted.seatById.entries()) {
-        map.set(id, entry.visualState);
-      }
-    }
-    return map;
-  }, [adapted]);
 
   const selectedSeatsList = useMemo(() => {
     if (!adapted) return [];
@@ -386,6 +375,39 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
     },
   });
 
+  const handleSelectAndPreviewSeat3D = useCallback(
+    (seatId: string) => {
+      setConflictBanner(null);
+      setInspectedSeatId(seatId);
+      setThreeDViewMode('pov');
+
+      if (!adapted) return;
+      const entry = adapted.seatById.get(seatId);
+      if (!entry) return;
+
+      if (activeHold && !holdExpiredBanner) {
+        return;
+      }
+
+      if (!entry.selectable) {
+        return;
+      }
+
+      setSelectedSeatIds((prev) => {
+        if (prev.includes(seatId)) {
+          return prev;
+        }
+        if (prev.length >= maxSeatsPerBooking) {
+          setConflictBanner(`You can select up to ${maxSeatsPerBooking} seats per booking.`);
+          return prev;
+        }
+        holdIdemKeyRef.current = generateIdemKey();
+        return [...prev, seatId];
+      });
+    },
+    [activeHold, adapted, holdExpiredBanner, maxSeatsPerBooking],
+  );
+
   const handleToggleSeat = useCallback(
     (seatId: string) => {
       setConflictBanner(null);
@@ -414,6 +436,7 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
           return prev;
         }
         holdIdemKeyRef.current = generateIdemKey();
+        setThreeDViewMode('pov');
         return [...prev, seatId];
       });
     },
@@ -665,12 +688,18 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
           </div>
         ) : null}
 
-        {/* Main 2-Column Layout: Integrated Full-Width 3D Theater + Seat Map Left, Clean Checkout Summary Right */}
-        <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-          <div className="min-w-0 space-y-4">
-            {/* Top Controls: Quick Pick Best Seats + 3D Auditorium Toggle */}
-            <div className="bg-card/80 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] px-3.5 py-2.5 text-xs">
-              {!hasActiveUnexpiredHold ? (
+        {/* Main 2-Column Layout: Pure Interactive 3D Theater Stage Left, Clean Checkout Summary Right */}
+        <div
+          className="grid gap-6 lg:grid-cols-[1fr_340px]"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && threeDViewMode !== 'overview') {
+              setThreeDViewMode('overview');
+            }
+          }}
+        >
+          <div className="min-w-0 space-y-3">
+            {!hasActiveUnexpiredHold && threeDViewMode === 'overview' && (
+              <div className="bg-card/80 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] px-3.5 py-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="flex items-center gap-1.5 text-zinc-300">
                     <Compass className="text-primary h-4 w-4 shrink-0" aria-hidden="true" />
@@ -699,9 +728,10 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
                             setConflictBanner(null);
                             setHoldExpiredBanner(false);
                             setSelectedSeatIds(match.seatIds);
-                            setInspectedSeatId(
-                              match.seatIds[Math.floor(match.seatIds.length / 2)] ?? null,
-                            );
+                            const midSeatId =
+                              match.seatIds[Math.floor(match.seatIds.length / 2)] ?? null;
+                            setInspectedSeatId(midSeatId);
+                            if (midSeatId) setThreeDViewMode('pov');
                           }}
                         >
                           {cnt} {cnt === 1 ? 'Seat' : 'Seats'}
@@ -709,45 +739,50 @@ export function SeatSelectionExperience({ showtimeId }: { showtimeId: string }) 
                       ))}
                   </div>
                 </div>
-              ) : (
-                <span className="font-medium text-emerald-300">
-                  Seats held — complete checkout or release hold to edit selection
+                <span className="text-muted-foreground hidden text-[11px] sm:inline">
+                  Or click any seat directly in the 3D hall below
                 </span>
-              )}
-
-              <Button
-                type="button"
-                size="xs"
-                variant={show3DStage ? 'secondary' : 'outline'}
-                onClick={() => setShow3DStage((prev) => !prev)}
-              >
-                {show3DStage ? 'Hide 3D Hall View' : 'Show 3D Hall View'}
-              </Button>
-            </div>
-
-            {show3DStage && (
-              <SeatViewingPerspective
-                seat={inspectedGeometry}
-                screen={adapted.screenGeometry}
-                sections={map.sections}
-                selectedSeatIds={selectedSeatIdSet}
-                movieTitle={map.showtime.movieTitle}
-                movieBannerUrl={map.showtime.movieBannerUrl ?? map.showtime.moviePosterUrl}
-                onSelectSeatFrom3D={(seatId) => {
-                  setInspectedSeatId(seatId);
-                  handleToggleSeat(seatId);
-                }}
-              />
+              </div>
             )}
 
-            <SeatMap
-              seatMap={map}
-              bounds={adapted.bounds}
-              seatStateById={seatStateById}
-              inspectedSeatId={inspectedGeometry?.seatId ?? inspectedSeatId}
-              onToggleSeat={handleToggleSeat}
-              onInspectSeat={(id) => setInspectedSeatId(id)}
+            <SeatViewingPerspective
+              seat={inspectedGeometry}
+              screen={adapted.screenGeometry}
+              sections={map.sections}
+              selectedSeatIds={selectedSeatIdSet}
+              myHeldSeatIds={myHeldSeatIds}
+              movieTitle={map.showtime.movieTitle}
+              movieBannerUrl={map.showtime.movieBannerUrl ?? map.showtime.moviePosterUrl}
+              controlledViewMode={threeDViewMode}
+              onChangeViewMode={setThreeDViewMode}
+              onSelectSeatFrom3D={handleSelectAndPreviewSeat3D}
+              onDeselectSeatFrom3D={(seatId) => {
+                holdIdemKeyRef.current = generateIdemKey();
+                setSelectedSeatIds((prev) => prev.filter((id) => id !== seatId));
+              }}
             />
+
+            {/* Screen-reader & keyboard-accessible seat index (zero visual footprint so screen stays pure 3D) */}
+            <div className="sr-only" aria-label="Accessible cinema seat list">
+              {adapted.orderedSeatIds.map((seatId) => {
+                const entry = adapted.seatById.get(seatId);
+                if (!entry) return null;
+                const { seat: s, visualState, selectable } = entry;
+                return (
+                  <button
+                    key={s.seatId}
+                    type="button"
+                    aria-pressed={visualState === 'SELECTED'}
+                    aria-disabled={!selectable && visualState !== 'HELD_BY_CURRENT_CUSTOMER'}
+                    aria-label={`Seat ${s.seatLabel}, Section ${s.sectionName}, Row ${s.rowLabel}, ${s.categoryName}, ${formatMoney(s.price, s.currency)}, ${visualState}`}
+                    onClick={() => handleToggleSeat(s.seatId)}
+                    onFocus={() => setInspectedSeatId(s.seatId)}
+                  >
+                    {s.seatLabel}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <aside aria-label="Selection summary and checkout" className="hidden lg:block">

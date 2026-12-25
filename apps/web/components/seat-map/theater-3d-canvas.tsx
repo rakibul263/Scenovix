@@ -1,14 +1,16 @@
 'use client';
 
-import type {
-  ScreenGeometry,
-  SeatGeometry,
-  SeatViewingEstimate,
-  ShowtimeSeatMapSectionDto,
+import {
+  formatMoney,
+  type ScreenGeometry,
+  type SeatGeometry,
+  type SeatViewingEstimate,
+  type ShowtimeInventorySeatDto,
+  type ShowtimeSeatMapSectionDto,
 } from '@scenovix/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-export type Theater3DViewMode = 'pov' | 'hall' | 'side';
+export type Theater3DViewMode = 'overview' | 'pov' | 'hall' | 'side';
 
 interface Vec3 {
   x: number;
@@ -27,31 +29,49 @@ interface CameraState {
 
 interface HallSeat3D {
   seatId: string;
+  seatLabel: string;
+  categoryName: string;
+  price: string;
+  currency: string;
+  state: string;
   x: number;
   y: number;
   z: number;
   colorHex: string;
   isInspected: boolean;
   isSelected: boolean;
+  isMyHold: boolean;
   isOccupied: boolean;
   isSelectable: boolean;
 }
 
 interface ProjectedSeatHitbox {
-  seatId: string;
+  seat: HallSeat3D;
   cx: number;
   cy: number;
   halfW: number;
   halfH: number;
 }
 
-const HALL_HALF_WIDTH = 12.6;
+export interface Hovered3DSeatInfo {
+  seatId: string;
+  seatLabel: string;
+  categoryName: string;
+  priceFormatted: string;
+  state: string;
+  isSelected: boolean;
+  isSelectable: boolean;
+  x: number;
+  y: number;
+}
+
+const HALL_HALF_WIDTH = 12.8;
 const HALL_DEPTH = 28.0;
-const HALL_CEILING_Y = 10.8;
+const HALL_CEILING_Y = 12.4;
 const SCREEN_Z = 0.9;
 const SCREEN_WIDTH = 17.6;
 const SCREEN_HEIGHT = 7.8;
-const SCREEN_BASE_Y = 1.6;
+const SCREEN_BASE_Y = 1.65;
 const SCREEN_CURVE_DEPTH = 1.25;
 
 function clamp(val: number, min: number, max: number): number {
@@ -83,10 +103,11 @@ function projectPoint(
   const dz = pt.z - cam.z;
 
   const rx = dx * cosYaw + dz * sinYaw;
-  const rz = -dx * sinYaw + dz * cosYaw;
+  const rz = -dx * sinYaw + dz * cosYaw; // negative when in front of camera
 
-  const ry = dy * cosPitch - rz * sinPitch;
-  const depth = -dy * sinPitch - rz * cosPitch;
+  // Positive pitch looks upward (toward screen); negative pitch looks downward (over overview seats)
+  const ry = dy * cosPitch + rz * sinPitch;
+  const depth = dy * sinPitch - rz * cosPitch;
 
   if (depth <= 0.18) {
     return null;
@@ -106,11 +127,12 @@ function buildSeat3DList(
   screen: ScreenGeometry,
   sections?: ShowtimeSeatMapSectionDto[],
   selectedSeatIds?: ReadonlySet<string>,
+  myHeldSeatIds?: ReadonlySet<string>,
 ): { seats3d: HallSeat3D[]; targetSeat3d: HallSeat3D } {
-  const targetX = inspectedSeat ? clamp(estimate.horizontalOffsetNormalized * 9.2, -10.0, 10.0) : 0;
-  const targetDepth = inspectedSeat ? clamp(estimate.relativeDistanceRatio, 0.08, 0.96) : 0.56;
-  const targetZ = 5.4 + targetDepth * 19.6;
-  const targetY = Math.pow(targetDepth, 1.15) * 4.8;
+  const targetX = inspectedSeat ? clamp(estimate.horizontalOffsetNormalized * 9.6, -10.2, 10.2) : 0;
+  const targetDepth = inspectedSeat ? clamp(estimate.relativeDistanceRatio, 0.08, 0.96) : 0.54;
+  const targetZ = 5.6 + targetDepth * 19.6;
+  const targetY = Math.pow(targetDepth, 1.15) * 5.0;
 
   if (sections && sections.length > 0) {
     const seats3d: HallSeat3D[] = [];
@@ -129,27 +151,34 @@ function buildSeat3DList(
 
     for (const sec of sections) {
       for (const row of sec.rows) {
-        for (const s of row.seats) {
+        for (const s of row.seats as ShowtimeInventorySeatDto[]) {
           const normX = clamp((s.xPosition - screenCenterX) / (sw / 2), -1, 1);
           const normDepth = clamp(Math.abs(s.yPosition - screenCenterY) / maxDepth, 0.08, 0.96);
-          const x = clamp(normX * 9.2, -10.2, 10.2);
-          const z = 5.4 + normDepth * 19.6;
+          const x = clamp(normX * 10.2, -10.6, 10.6);
+          const z = 5.6 + normDepth * 19.6;
           const elevationExtra = Math.min(2.2, (row.elevationZ ?? 0) * 0.25);
-          const y = Math.pow(normDepth, 1.15) * 4.6 + elevationExtra;
+          const y = Math.pow(normDepth, 1.15) * 4.8 + elevationExtra;
 
           const isInspected = Boolean(inspectedSeat && s.seatId === inspectedSeat.seatId);
+          const isMyHold = Boolean(myHeldSeatIds?.has(s.seatId));
           const isSelected = Boolean(selectedSeatIds?.has(s.seatId));
-          const isOccupied = s.state === 'SOLD' || s.state === 'HELD' || s.state === 'BLOCKED';
+          const isOccupied = !isMyHold && s.state !== 'AVAILABLE';
           const entry: HallSeat3D = {
             seatId: s.seatId,
+            seatLabel: s.seatLabel,
+            categoryName: s.categoryName,
+            price: s.price,
+            currency: s.currency,
+            state: isMyHold ? 'MY_HOLD' : s.state,
             x,
             y,
             z,
             colorHex: s.categoryColorHex || '#64748b',
             isInspected,
             isSelected,
+            isMyHold,
             isOccupied,
-            isSelectable: s.state === 'AVAILABLE',
+            isSelectable: s.state === 'AVAILABLE' || isSelected,
           };
           if (isInspected) matchedTarget = entry;
           seats3d.push(entry);
@@ -162,12 +191,18 @@ function buildSeat3DList(
         seats3d,
         targetSeat3d: matchedTarget ?? {
           seatId: inspectedSeat?.seatId ?? 'hall-center',
+          seatLabel: inspectedSeat?.seatLabel ?? 'Center Hall',
+          categoryName: 'Standard',
+          price: '400',
+          currency: 'BDT',
+          state: 'AVAILABLE',
           x: targetX,
           y: targetY,
           z: targetZ,
           colorHex: '#e11d48',
           isInspected: Boolean(inspectedSeat),
           isSelected: Boolean(inspectedSeat),
+          isMyHold: false,
           isOccupied: false,
           isSelectable: true,
         },
@@ -184,21 +219,26 @@ function buildSeat3DList(
 
   for (let r = 0; r < rows; r++) {
     const rowDepth = 0.1 + (r / (rows - 1)) * 0.84;
-    const z = 5.4 + rowDepth * 19.6;
+    const z = 5.6 + rowDepth * 19.6;
     const y = Math.pow(rowDepth, 1.15) * 4.8;
     for (let c = 0; c < cols; c++) {
-      // Leave clean center aisle visual split if desired, here twin side aisles
       const colNorm = (c / (cols - 1)) * 2 - 1;
-      const x = colNorm * 9.2;
+      const x = colNorm * 9.4;
       const d = Math.hypot(x - targetX, z - targetZ);
       const entry: HallSeat3D = {
         seatId: `synth-${r}-${c}`,
+        seatLabel: `R${r + 1}-S${c + 1}`,
+        categoryName: rowDepth > 0.72 ? 'VIP' : rowDepth > 0.38 ? 'Premium' : 'Standard',
+        price: rowDepth > 0.72 ? '700' : rowDepth > 0.38 ? '500' : '400',
+        currency: 'BDT',
+        state: (r + c) % 7 === 0 ? 'SOLD' : 'AVAILABLE',
         x,
         y,
         z,
         colorHex: rowDepth > 0.72 ? '#d97706' : rowDepth > 0.38 ? '#2563eb' : '#64748b',
         isInspected: false,
         isSelected: false,
+        isMyHold: false,
         isOccupied: (r + c) % 7 === 0,
         isSelectable: false,
       };
@@ -222,12 +262,18 @@ function buildSeat3DList(
     seats3d,
     targetSeat3d: seats3d[closestIdx] ?? {
       seatId: inspectedSeat?.seatId ?? 'hall-center',
+      seatLabel: inspectedSeat?.seatLabel ?? 'Center Hall',
+      categoryName: 'Standard',
+      price: '400',
+      currency: 'BDT',
+      state: 'AVAILABLE',
       x: targetX,
       y: targetY,
       z: targetZ,
       colorHex: '#e11d48',
       isInspected: Boolean(inspectedSeat),
       isSelected: Boolean(inspectedSeat),
+      isMyHold: false,
       isOccupied: false,
       isSelectable: false,
     },
@@ -239,16 +285,39 @@ function computeTargetCamera(
   mode: Theater3DViewMode,
   yawOffset: number,
   pitchOffset: number,
+  overviewZoom: number,
 ): CameraState {
   const screenCenterY = SCREEN_BASE_Y + SCREEN_HEIGHT * 0.52;
 
+  if (mode === 'overview') {
+    const camX = clamp(yawOffset * 7.5, -6.5, 6.5);
+    const camY = 14.2 - overviewZoom * 2.2;
+    const camZ = 34.4 - overviewZoom * 5.2;
+    const focusX = 0;
+    const focusY = 3.0;
+    const focusZ = 12.6;
+    const dx = focusX - camX;
+    const dy = focusY - camY;
+    const dz = camZ - focusZ;
+    const baseYaw = Math.atan2(dx, dz);
+    const basePitch = Math.atan2(dy, Math.hypot(dx, dz));
+    return {
+      x: camX,
+      y: camY,
+      z: camZ,
+      yaw: baseYaw,
+      pitch: clamp(basePitch + pitchOffset * 0.45, -0.78, -0.15),
+      fov: clamp(60 - overviewZoom * 8, 42, 66),
+    };
+  }
+
   if (mode === 'pov') {
     const camX = targetSeat.x;
-    const camY = targetSeat.y + 1.28;
+    const camY = targetSeat.y + 1.3;
     const camZ = targetSeat.z - 0.12;
-    const dz = camZ - SCREEN_Z;
-    const dx = -camX;
+    const dx = 0 - camX;
     const dy = screenCenterY - camY;
+    const dz = camZ - SCREEN_Z;
     const baseYaw = Math.atan2(dx, dz);
     const basePitch = Math.atan2(dy, Math.hypot(dx, dz));
     return {
@@ -256,20 +325,23 @@ function computeTargetCamera(
       y: camY,
       z: camZ,
       yaw: baseYaw + yawOffset,
-      pitch: clamp(basePitch + pitchOffset, -0.55, 0.55),
+      pitch: clamp(basePitch + pitchOffset, -0.45, 0.58),
       fov: 66,
     };
   }
 
   if (mode === 'hall') {
     const camX = clamp(targetSeat.x * 0.65, -8.5, 8.5);
-    const camY = targetSeat.y + 2.8;
-    const camZ = Math.min(HALL_DEPTH + 1.6, targetSeat.z + 5.2);
+    const camY = targetSeat.y + 3.0;
+    const camZ = Math.min(HALL_DEPTH + 2.0, targetSeat.z + 5.6);
     const focusX = targetSeat.x * 0.3;
     const focusY = (SCREEN_BASE_Y + SCREEN_HEIGHT * 0.45 + targetSeat.y + 0.6) * 0.5;
     const focusZ = Math.max(SCREEN_Z + 1.5, targetSeat.z * 0.42);
-    const baseYaw = Math.atan2(focusX - camX, camZ - focusZ);
-    const basePitch = Math.atan2(focusY - camY, Math.hypot(focusX - camX, camZ - focusZ));
+    const dx = focusX - camX;
+    const dy = focusY - camY;
+    const dz = camZ - focusZ;
+    const baseYaw = Math.atan2(dx, dz);
+    const basePitch = Math.atan2(dy, Math.hypot(dx, dz));
     return {
       x: camX,
       y: camY,
@@ -281,14 +353,17 @@ function computeTargetCamera(
   }
 
   const onLeft = targetSeat.x <= 0;
-  const camX = onLeft ? 9.6 : -9.6;
-  const camY = targetSeat.y + 3.5;
-  const camZ = clamp(targetSeat.z * 0.76 + 3.8, 10, 26);
+  const camX = onLeft ? 9.8 : -9.8;
+  const camY = targetSeat.y + 3.8;
+  const camZ = clamp(targetSeat.z * 0.78 + 4.0, 10, 26);
   const focusX = targetSeat.x * 0.35;
   const focusY = SCREEN_BASE_Y + SCREEN_HEIGHT * 0.38;
   const focusZ = (targetSeat.z + SCREEN_Z) * 0.44;
-  const baseYaw = Math.atan2(focusX - camX, camZ - focusZ);
-  const basePitch = Math.atan2(focusY - camY, Math.hypot(focusX - camX, camZ - focusZ));
+  const dx = focusX - camX;
+  const dy = focusY - camY;
+  const dz = camZ - focusZ;
+  const baseYaw = Math.atan2(dx, dz);
+  const basePitch = Math.atan2(dy, Math.hypot(dx, dz));
   return {
     x: camX,
     y: camY,
@@ -305,29 +380,39 @@ export function Theater3DCanvas({
   screen,
   sections,
   selectedSeatIds,
+  myHeldSeatIds,
   movieTitle,
   movieBannerUrl,
   viewMode,
   yawOffset,
   pitchOffset,
+  overviewZoom = 0,
   onDragDelta,
   onSeatClick,
+  onHoverSeat,
 }: {
   seat: SeatGeometry | null;
   estimate: SeatViewingEstimate;
   screen: ScreenGeometry;
   sections?: ShowtimeSeatMapSectionDto[];
   selectedSeatIds?: ReadonlySet<string>;
+  myHeldSeatIds?: ReadonlySet<string>;
   movieTitle?: string;
   movieBannerUrl?: string | null;
   viewMode: Theater3DViewMode;
   yawOffset: number;
   pitchOffset: number;
+  overviewZoom?: number;
   onDragDelta: (dYaw: number, dPitch: number) => void;
   onSeatClick?: (seatId: string) => void;
+  onHoverSeat?: (info: Hovered3DSeatInfo | null) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hitboxesRef = useRef<ProjectedSeatHitbox[]>([]);
+  const [hoveredSeatId, setHoveredSeatId] = useState<string | null>(null);
+  const [cursorStyle, setCursorStyle] = useState<'grab' | 'grabbing' | 'pointer' | 'not-allowed'>(
+    'grab',
+  );
   const dragRef = useRef<{
     active: boolean;
     moved: boolean;
@@ -346,7 +431,6 @@ export function Theater3DCanvas({
 
   const bannerImageRef = useRef<HTMLImageElement | null>(null);
   const [bannerTextureVersion, setBannerTextureVersion] = useState(0);
-
   const resolvedBannerSrc = resolveCanvasImageUrl(movieBannerUrl);
 
   useEffect(() => {
@@ -373,13 +457,13 @@ export function Theater3DCanvas({
   }, [resolvedBannerSrc]);
 
   const { seats3d, targetSeat3d } = useMemo(
-    () => buildSeat3DList(seat, estimate, screen, sections, selectedSeatIds),
-    [estimate, screen, seat, sections, selectedSeatIds],
+    () => buildSeat3DList(seat, estimate, screen, sections, selectedSeatIds, myHeldSeatIds),
+    [estimate, myHeldSeatIds, screen, seat, sections, selectedSeatIds],
   );
 
   const desiredCam = useMemo(
-    () => computeTargetCamera(targetSeat3d, viewMode, yawOffset, pitchOffset),
-    [pitchOffset, targetSeat3d, viewMode, yawOffset],
+    () => computeTargetCamera(targetSeat3d, viewMode, yawOffset, pitchOffset, overviewZoom),
+    [overviewZoom, pitchOffset, targetSeat3d, viewMode, yawOffset],
   );
 
   const camRef = useRef<CameraState | null>(null);
@@ -431,7 +515,8 @@ export function Theater3DCanvas({
         Math.abs(dst.y - cur.y) < 0.004 &&
         Math.abs(dst.z - cur.z) < 0.004 &&
         Math.abs(dst.yaw - cur.yaw) < 0.001 &&
-        Math.abs(dst.pitch - cur.pitch) < 0.001;
+        Math.abs(dst.pitch - cur.pitch) < 0.001 &&
+        Math.abs(dst.fov - cur.fov) < 0.02;
 
       const w = canvas.width;
       const h = canvas.height;
@@ -487,20 +572,20 @@ export function Theater3DCanvas({
         return valid;
       };
 
-      // 2. Ceiling + Acoustic Baffles + Overhead Projector Beam
+      // 2. Ceiling + Acoustic Baffles
       drawPoly(
         [
           { x: -HALL_HALF_WIDTH, y: HALL_CEILING_Y, z: 0 },
           { x: HALL_HALF_WIDTH, y: HALL_CEILING_Y, z: 0 },
-          { x: HALL_HALF_WIDTH, y: HALL_CEILING_Y + 2.0, z: HALL_DEPTH },
-          { x: -HALL_HALF_WIDTH, y: HALL_CEILING_Y + 2.0, z: HALL_DEPTH },
+          { x: HALL_HALF_WIDTH, y: HALL_CEILING_Y + 2.2, z: HALL_DEPTH },
+          { x: -HALL_HALF_WIDTH, y: HALL_CEILING_Y + 2.2, z: HALL_DEPTH },
         ],
         '#06060b',
         'rgba(255,255,255,0.03)',
       );
 
       for (let z = 3.2; z <= 25; z += 3.8) {
-        const ceilY = HALL_CEILING_Y + (z / HALL_DEPTH) * 2.0;
+        const ceilY = HALL_CEILING_Y + (z / HALL_DEPTH) * 2.2;
         const p1 = proj({ x: -HALL_HALF_WIDTH, y: ceilY, z });
         const p2 = proj({ x: HALL_HALF_WIDTH, y: ceilY, z });
         if (p1 && p2) {
@@ -518,8 +603,8 @@ export function Theater3DCanvas({
         [
           { x: -HALL_HALF_WIDTH, y: 0, z: 0 },
           { x: -HALL_HALF_WIDTH, y: HALL_CEILING_Y, z: 0 },
-          { x: -HALL_HALF_WIDTH, y: HALL_CEILING_Y + 2.0, z: HALL_DEPTH },
-          { x: -HALL_HALF_WIDTH, y: 4.8, z: HALL_DEPTH },
+          { x: -HALL_HALF_WIDTH, y: HALL_CEILING_Y + 2.2, z: HALL_DEPTH },
+          { x: -HALL_HALF_WIDTH, y: 5.0, z: HALL_DEPTH },
         ],
         '#0a0a11',
         'rgba(255,255,255,0.04)',
@@ -528,14 +613,14 @@ export function Theater3DCanvas({
         [
           { x: HALL_HALF_WIDTH, y: 0, z: 0 },
           { x: HALL_HALF_WIDTH, y: HALL_CEILING_Y, z: 0 },
-          { x: HALL_HALF_WIDTH, y: HALL_CEILING_Y + 2.0, z: HALL_DEPTH },
-          { x: HALL_HALF_WIDTH, y: 4.8, z: HALL_DEPTH },
+          { x: HALL_HALF_WIDTH, y: HALL_CEILING_Y + 2.2, z: HALL_DEPTH },
+          { x: HALL_HALF_WIDTH, y: 5.0, z: HALL_DEPTH },
         ],
         '#0a0a11',
         'rgba(255,255,255,0.04)',
       );
 
-      // Warm Amber Architectural Sconces on Both Auditorium Walls
+      // Warm Amber Architectural Sconces on Both Walls
       for (const wallX of [-HALL_HALF_WIDTH + 0.16, HALL_HALF_WIDTH - 0.16]) {
         for (let z = 5.5; z <= 23.5; z += 5.2) {
           const yBase = Math.pow(z / HALL_DEPTH, 1.15) * 4.5 + 3.6;
@@ -578,7 +663,7 @@ export function Theater3DCanvas({
         );
 
         if (z0 >= 4.5) {
-          for (const aisleX of [-10.9, 10.9]) {
+          for (const aisleX of [-11.1, 11.1]) {
             const a0 = proj({ x: aisleX, y: y0 + 0.04, z: z0 });
             const a1 = proj({ x: aisleX, y: y1 + 0.04, z: z1 });
             if (a0 && a1) {
@@ -593,7 +678,7 @@ export function Theater3DCanvas({
         }
       }
 
-      // 4. Proscenium Theater Stage, Left/Right Velvet Curtains & Curved Cinema Screen
+      // 4. Proscenium Stage + Velvet Theater Curtains + Curved Movie Banner Screen
       drawPoly(
         [
           { x: -HALL_HALF_WIDTH, y: 0, z: SCREEN_Z + 0.65 },
@@ -605,7 +690,6 @@ export function Theater3DCanvas({
         'rgba(255,255,255,0.06)',
       );
 
-      // Crimson Proscenium Curtains Framing Screen Sides
       const curtainLeftOuter = -HALL_HALF_WIDTH + 0.2;
       const curtainLeftInner = -SCREEN_WIDTH * 0.51;
       const curtainRightInner = SCREEN_WIDTH * 0.51;
@@ -639,7 +723,7 @@ export function Theater3DCanvas({
         );
       }
 
-      // Soft Screen Light Reflection onto Front Stage Floor
+      // Soft Floor Light Reflection from Screen
       const scFloor0 = proj({ x: -SCREEN_WIDTH * 0.5, y: 0.03, z: SCREEN_Z + 0.8 });
       const scFloor1 = proj({ x: SCREEN_WIDTH * 0.5, y: 0.03, z: SCREEN_Z + 0.8 });
       const scFloor2 = proj({ x: SCREEN_WIDTH * 0.36, y: 0.06, z: SCREEN_Z + 6.5 });
@@ -659,7 +743,7 @@ export function Theater3DCanvas({
         ctx.fill();
       }
 
-      // Curved Screen Texture Strips (renders selected Movie's Banner directly across the curved 3D cinema screen)
+      // Curved Screen Texture Strips
       const screenSegments = 18;
       const bannerImg = bannerImageRef.current;
       const hasBannerImg = Boolean(bannerImg && bannerImg.complete && bannerImg.naturalWidth > 0);
@@ -708,7 +792,6 @@ export function Theater3DCanvas({
             Math.max(1.5, maxY - minY + 1.8),
           );
 
-          // Subtle natural cinema curvature vignette shading toward outer screen edges
           const edgeDarkness = Math.pow((u0 + u1) * 0.5 - 0.5, 2) * 0.55;
           if (edgeDarkness > 0.01) {
             ctx.fillStyle = `rgba(4, 6, 14, ${edgeDarkness.toFixed(3)})`;
@@ -721,7 +804,7 @@ export function Theater3DCanvas({
         ctx.restore();
       }
 
-      // Subtle glowing border arc along top & bottom of curved screen
+      // Screen Border Arc
       const topArcPts: Array<{ sx: number; sy: number }> = [];
       const botArcPts: Array<{ sx: number; sy: number }> = [];
       for (let i = 0; i <= screenSegments; i++) {
@@ -750,62 +833,63 @@ export function Theater3DCanvas({
         ctx.stroke();
       }
 
-      // Cinema Screen Title Overlay when Banner isn't loaded OR clean bottom caption bar on stage
-      const centerTop = proj({
-        x: 0,
-        y: SCREEN_BASE_Y + SCREEN_HEIGHT * 0.94,
-        z: SCREEN_Z + 0.04,
-      });
-      const centerBot = proj({
-        x: 0,
-        y: SCREEN_BASE_Y + SCREEN_HEIGHT * 0.06,
-        z: SCREEN_Z + 0.04,
-      });
-      const leftMid = proj({
-        x: -SCREEN_WIDTH * 0.44,
-        y: SCREEN_BASE_Y + SCREEN_HEIGHT * 0.5,
-        z: SCREEN_Z + SCREEN_CURVE_DEPTH * 0.78,
-      });
-      const rightMid = proj({
-        x: SCREEN_WIDTH * 0.44,
-        y: SCREEN_BASE_Y + SCREEN_HEIGHT * 0.5,
-        z: SCREEN_Z + SCREEN_CURVE_DEPTH * 0.78,
-      });
+      if (!hasBannerImg) {
+        const centerTop = proj({
+          x: 0,
+          y: SCREEN_BASE_Y + SCREEN_HEIGHT * 0.94,
+          z: SCREEN_Z + 0.04,
+        });
+        const centerBot = proj({
+          x: 0,
+          y: SCREEN_BASE_Y + SCREEN_HEIGHT * 0.06,
+          z: SCREEN_Z + 0.04,
+        });
+        const leftMid = proj({
+          x: -SCREEN_WIDTH * 0.44,
+          y: SCREEN_BASE_Y + SCREEN_HEIGHT * 0.5,
+          z: SCREEN_Z + SCREEN_CURVE_DEPTH * 0.78,
+        });
+        const rightMid = proj({
+          x: SCREEN_WIDTH * 0.44,
+          y: SCREEN_BASE_Y + SCREEN_HEIGHT * 0.5,
+          z: SCREEN_Z + SCREEN_CURVE_DEPTH * 0.78,
+        });
 
-      if (centerTop && centerBot && leftMid && rightMid && !hasBannerImg) {
-        const spanW = Math.hypot(rightMid.sx - leftMid.sx, rightMid.sy - leftMid.sy);
-        const spanH = Math.abs(centerBot.sy - centerTop.sy);
-        const midX = (leftMid.sx + rightMid.sx) * 0.5;
-        const midY = (centerTop.sy + centerBot.sy) * 0.5;
+        if (centerTop && centerBot && leftMid && rightMid) {
+          const spanW = Math.hypot(rightMid.sx - leftMid.sx, rightMid.sy - leftMid.sy);
+          const spanH = Math.abs(centerBot.sy - centerTop.sy);
+          const midX = (leftMid.sx + rightMid.sx) * 0.5;
+          const midY = (centerTop.sy + centerBot.sy) * 0.5;
 
-        const glowGrad = ctx.createRadialGradient(
-          midX,
-          midY - spanH * 0.08,
-          spanW * 0.06,
-          midX,
-          midY,
-          spanW * 0.55,
-        );
-        glowGrad.addColorStop(0, 'rgba(56, 189, 248, 0.34)');
-        glowGrad.addColorStop(0.5, 'rgba(225, 29, 72, 0.16)');
-        glowGrad.addColorStop(1, 'rgba(10, 15, 30, 0)');
-        ctx.fillStyle = glowGrad;
-        ctx.fillRect(midX - spanW * 0.46, midY - spanH * 0.44, spanW * 0.92, spanH * 0.88);
+          const glowGrad = ctx.createRadialGradient(
+            midX,
+            midY - spanH * 0.08,
+            spanW * 0.06,
+            midX,
+            midY,
+            spanW * 0.55,
+          );
+          glowGrad.addColorStop(0, 'rgba(56, 189, 248, 0.34)');
+          glowGrad.addColorStop(0.5, 'rgba(225, 29, 72, 0.16)');
+          glowGrad.addColorStop(1, 'rgba(10, 15, 30, 0)');
+          ctx.fillStyle = glowGrad;
+          ctx.fillRect(midX - spanW * 0.46, midY - spanH * 0.44, spanW * 0.92, spanH * 0.88);
 
-        if (spanW > 80) {
-          ctx.save();
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          const titleSize = clamp(Math.round(spanW * 0.065), 11 * dpr, 24 * dpr);
-          ctx.font = `700 ${titleSize}px sans-serif`;
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-          ctx.fillText(screenTitle, midX, midY - titleSize * 0.25);
+          if (spanW > 80) {
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const titleSize = clamp(Math.round(spanW * 0.065), 11 * dpr, 24 * dpr);
+            ctx.font = `700 ${titleSize}px sans-serif`;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+            ctx.fillText(screenTitle, midX, midY - titleSize * 0.25);
 
-          const subSize = clamp(Math.round(spanW * 0.028), 8 * dpr, 12 * dpr);
-          ctx.font = `600 ${subSize}px monospace`;
-          ctx.fillStyle = 'rgba(186, 230, 253, 0.78)';
-          ctx.fillText(screenSubtitle, midX, midY + titleSize * 0.68);
-          ctx.restore();
+            const subSize = clamp(Math.round(spanW * 0.028), 8 * dpr, 12 * dpr);
+            ctx.font = `600 ${subSize}px monospace`;
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.78)';
+            ctx.fillText(screenSubtitle, midX, midY + titleSize * 0.68);
+            ctx.restore();
+          }
         }
       }
 
@@ -825,18 +909,31 @@ export function Theater3DCanvas({
       const newHitboxes: ProjectedSeatHitbox[] = [];
 
       for (const { s, p } of sorted) {
-        const seatW = clamp((0.8 * focal) / p.depth, 3.5 * dpr, 84 * dpr);
-        const seatH = seatW * 1.22;
+        const seatW = clamp((0.84 * focal) / p.depth, 5.5 * dpr, 86 * dpr);
+        const seatH = seatW * 1.24;
         const rx = p.sx - seatW * 0.5;
         const ry = p.sy - seatH * 0.55;
 
+        const isHovered = hoveredSeatId === s.seatId;
         const isHighlighted = s.isInspected || s.isSelected;
-        const fill = isHighlighted ? '#e11d48' : s.isOccupied ? '#1d1e27' : '#3a1420';
-        const stroke = isHighlighted
-          ? '#fda4af'
-          : s.isOccupied
-            ? 'rgba(255,255,255,0.08)'
-            : s.colorHex || 'rgba(244,63,94,0.35)';
+        const fill = s.isMyHold
+          ? '#059669'
+          : isHighlighted
+            ? '#e11d48'
+            : s.isOccupied
+              ? '#1e1f28'
+              : isHovered
+                ? '#6b1d36'
+                : '#3f1522';
+        const stroke = isHovered
+          ? '#ffffff'
+          : s.isMyHold
+            ? '#6ee7b7'
+            : isHighlighted
+              ? '#fda4af'
+              : s.isOccupied
+                ? 'rgba(255,255,255,0.1)'
+                : s.colorHex || 'rgba(244,63,94,0.42)';
 
         // Contoured Velvet Backrest
         ctx.fillStyle = fill;
@@ -844,15 +941,16 @@ export function Theater3DCanvas({
         ctx.roundRect(rx, ry, seatW, seatH * 0.78, Math.max(2 * dpr, seatW * 0.2));
         ctx.fill();
         ctx.strokeStyle = stroke;
-        ctx.lineWidth = (isHighlighted ? 2.0 : 1.0) * dpr;
+        ctx.lineWidth = (isHovered || isHighlighted ? 2.2 : 1.0) * dpr;
         ctx.stroke();
 
-        // Raised Padded Headrest + Subtle Screen Reflection Rim
-        ctx.fillStyle = isHighlighted
-          ? 'rgba(255, 228, 230, 0.42)'
-          : s.isOccupied
-            ? 'rgba(255,255,255,0.04)'
-            : 'rgba(255, 255, 255, 0.14)';
+        // Padded Headrest + Category Top Accent
+        ctx.fillStyle =
+          isHighlighted || isHovered
+            ? 'rgba(255, 255, 255, 0.36)'
+            : s.isOccupied
+              ? 'rgba(255,255,255,0.04)'
+              : s.colorHex || 'rgba(255,255,255,0.18)';
         ctx.beginPath();
         ctx.roundRect(
           rx + seatW * 0.14,
@@ -863,25 +961,49 @@ export function Theater3DCanvas({
         );
         ctx.fill();
 
-        // Armrest Silhouettes for Larger Foreground Seats
-        if (seatW > 14 * dpr) {
+        // Armrests on closer seats
+        if (seatW > 13 * dpr) {
           ctx.fillStyle = '#0c0c12';
           ctx.fillRect(rx - seatW * 0.08, ry + seatH * 0.46, seatW * 0.13, seatH * 0.34);
           ctx.fillRect(rx + seatW * 0.95, ry + seatH * 0.46, seatW * 0.13, seatH * 0.34);
         }
 
-        if (s.isSelectable || s.isSelected || s.isInspected) {
+        // Subtle Checkmark / Sold cross on closeup / overview seats
+        if (seatW > 11 * dpr) {
+          if (s.isSelected || s.isMyHold) {
+            ctx.beginPath();
+            ctx.moveTo(p.sx - seatW * 0.16, ry + seatH * 0.44);
+            ctx.lineTo(p.sx - seatW * 0.03, ry + seatH * 0.57);
+            ctx.lineTo(p.sx + seatW * 0.2, ry + seatH * 0.34);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = Math.max(1.4 * dpr, seatW * 0.09);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+          } else if (s.state === 'SOLD') {
+            ctx.beginPath();
+            ctx.moveTo(p.sx - seatW * 0.14, ry + seatH * 0.36);
+            ctx.lineTo(p.sx + seatW * 0.14, ry + seatH * 0.56);
+            ctx.moveTo(p.sx + seatW * 0.14, ry + seatH * 0.36);
+            ctx.lineTo(p.sx - seatW * 0.14, ry + seatH * 0.56);
+            ctx.strokeStyle = 'rgba(113,113,122,0.55)';
+            ctx.lineWidth = Math.max(1 * dpr, seatW * 0.06);
+            ctx.stroke();
+          }
+        }
+
+        if (!s.seatId.startsWith('synth-')) {
           newHitboxes.push({
-            seatId: s.seatId,
+            seat: s,
             cx: p.sx / dpr,
             cy: p.sy / dpr,
-            halfW: (seatW * 0.65) / dpr,
-            halfH: (seatH * 0.6) / dpr,
+            halfW: (seatW * 0.6) / dpr,
+            halfH: (seatH * 0.55) / dpr,
           });
         }
 
-        // Glowing Beacon Pin Above Inspected Seat in Hall/Side View
-        if (s.isInspected && viewMode !== 'pov') {
+        // Beacon Pin above active seat in Hall/Side mode
+        if (s.isInspected && viewMode !== 'pov' && viewMode !== 'overview') {
           const pin = proj({ x: s.x, y: s.y + 1.65, z: s.z });
           if (pin) {
             ctx.beginPath();
@@ -905,10 +1027,10 @@ export function Theater3DCanvas({
       hitboxesRef.current = newHitboxes;
 
       // 6. Sightline Ray Guide in Hall/Side Modes
-      if (viewMode !== 'pov' && hasInspectedSeat) {
+      if ((viewMode === 'hall' || viewMode === 'side') && hasInspectedSeat) {
         const eyePt = proj({
           x: targetSeat3d.x,
-          y: targetSeat3d.y + 1.28,
+          y: targetSeat3d.y + 1.3,
           z: targetSeat3d.z,
         });
         const scrPt = proj({
@@ -947,6 +1069,7 @@ export function Theater3DCanvas({
   }, [
     bannerTextureVersion,
     desiredCam,
+    hoveredSeatId,
     movieTitle,
     screen.screenName,
     screen.screenType,
@@ -956,12 +1079,29 @@ export function Theater3DCanvas({
     viewMode,
   ]);
 
+  function findHitboxAt(clientX: number, clientY: number): ProjectedSeatHitbox | null {
+    if (!canvasRef.current) return null;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const boxes = hitboxesRef.current;
+    for (let i = boxes.length - 1; i >= 0; i--) {
+      const box = boxes[i]!;
+      if (Math.abs(px - box.cx) <= box.halfW && Math.abs(py - box.cy) <= box.halfH) {
+        return box;
+      }
+    }
+    return null;
+  }
+
   return (
     <canvas
       ref={canvasRef}
-      className="h-full w-full cursor-grab touch-none active:cursor-grabbing"
+      style={{ cursor: cursorStyle }}
+      className="h-full w-full touch-none"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
+        setCursorStyle('grabbing');
         dragRef.current = {
           active: true,
           moved: false,
@@ -972,46 +1112,70 @@ export function Theater3DCanvas({
         };
       }}
       onPointerMove={(e) => {
-        if (!dragRef.current.active) return;
-        const dx = e.clientX - dragRef.current.lastX;
-        const dy = e.clientY - dragRef.current.lastY;
-        if (
-          Math.hypot(e.clientX - dragRef.current.startX, e.clientY - dragRef.current.startY) > 5
-        ) {
-          dragRef.current.moved = true;
+        if (dragRef.current.active) {
+          const dx = e.clientX - dragRef.current.lastX;
+          const dy = e.clientY - dragRef.current.lastY;
+          if (
+            Math.hypot(e.clientX - dragRef.current.startX, e.clientY - dragRef.current.startY) > 5
+          ) {
+            dragRef.current.moved = true;
+          }
+          dragRef.current.lastX = e.clientX;
+          dragRef.current.lastY = e.clientY;
+          onDragDelta(dx * 0.0045, dy * 0.0038);
+          return;
         }
-        dragRef.current.lastX = e.clientX;
-        dragRef.current.lastY = e.clientY;
-        onDragDelta(dx * 0.0045, dy * 0.0038);
+
+        // Hover hit-testing over 3D seats
+        const hit = findHitboxAt(e.clientX, e.clientY);
+        if (hit && canvasRef.current) {
+          const rect = canvasRef.current.getBoundingClientRect();
+          setHoveredSeatId(hit.seat.seatId);
+          setCursorStyle(hit.seat.isSelectable ? 'pointer' : 'not-allowed');
+          onHoverSeat?.({
+            seatId: hit.seat.seatId,
+            seatLabel: hit.seat.seatLabel,
+            categoryName: hit.seat.categoryName,
+            priceFormatted: formatMoney(hit.seat.price, hit.seat.currency),
+            state: hit.seat.state,
+            isSelected: hit.seat.isSelected,
+            isSelectable: hit.seat.isSelectable,
+            x: clamp(hit.cx, 90, Math.max(90, rect.width - 90)),
+            y: Math.max(46, hit.cy - hit.halfH - 8),
+          });
+        } else {
+          if (hoveredSeatId !== null) {
+            setHoveredSeatId(null);
+            onHoverSeat?.(null);
+          }
+          setCursorStyle('grab');
+        }
       }}
       onPointerUp={(e) => {
         const wasMoved = dragRef.current.moved;
         dragRef.current.active = false;
+        setCursorStyle('grab');
         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
           e.currentTarget.releasePointerCapture(e.pointerId);
         }
 
-        if (!wasMoved && onSeatClick && canvasRef.current) {
-          const rect = canvasRef.current.getBoundingClientRect();
-          const px = e.clientX - rect.left;
-          const py = e.clientY - rect.top;
-          // Hitboxes are stored back-to-front; check frontmost (reverse order) first
-          const boxes = hitboxesRef.current;
-          for (let i = boxes.length - 1; i >= 0; i--) {
-            const box = boxes[i]!;
-            if (
-              Math.abs(px - box.cx) <= box.halfW &&
-              Math.abs(py - box.cy) <= box.halfH &&
-              !box.seatId.startsWith('synth-')
-            ) {
-              onSeatClick(box.seatId);
-              break;
-            }
+        if (!wasMoved && onSeatClick) {
+          const hit = findHitboxAt(e.clientX, e.clientY);
+          if (hit && hit.seat.isSelectable) {
+            onSeatClick(hit.seat.seatId);
           }
+        }
+      }}
+      onPointerLeave={() => {
+        if (!dragRef.current.active) {
+          setHoveredSeatId(null);
+          onHoverSeat?.(null);
+          setCursorStyle('grab');
         }
       }}
       onPointerCancel={() => {
         dragRef.current.active = false;
+        setCursorStyle('grab');
       }}
     />
   );

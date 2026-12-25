@@ -655,6 +655,7 @@ export function PosSeatMapSale({ initialShowtimeId }: { initialShowtimeId?: stri
                 handleToggleSeat(seatId);
               }}
               stageHeightClass="h-64 sm:h-80"
+              defaultViewMode="pov"
             />
           )}
 
